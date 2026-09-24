@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "contentRoot": "content",
+  "filename": {
+    "extension": ".md",
+    "delimiter": "--",
+    "canonical": "{year}--{column}--{slug}--{source}.md"
+  },
+  "year": {
+    "pattern": "^(\\d{4})",
+    "min": 2000,
+    "max": 2099,
+    "fallback": "undated"
+  },
+  "source": {
+    "position": "last",
+    "fallback": "unknown",
+    "forbidden": ["/", "\\", "..", "\u0000"]
+  },
+  "columns": [
+    {
+      "id": "douyin",
+      "label": "抖音专栏",
+      "prefixes": ["抖音"]
+    },
+    {
+      "id": "baike",
+      "label": "百科栏目",
+      "prefixes": ["百科"]
+    },
+    {
+      "id": "first",
+      "label": "第一栏目",
+      "prefixes": ["第一"]
+    },
+    {
+      "id": "other",
+      "label": "综合栏目",
+      "prefixes": [],
+      "default": true
+    }
+  ],
+  "slug": {
+    "stripLeading": ["：", ":", "｜", "|", "-", " ", "　"],
+    "whitespaceReplacement": "-",
+    "maxLength": 120
+  },
+  "rootDocs": ["README.md", "CHANGELOG.md"]
+}
