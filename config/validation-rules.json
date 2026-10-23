@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "description": "Boundary validation rules for content filenames, titles, dates, sources, slugs, paths and encodings.",
+  "severity": {
+    "default": "error",
+    "treatWarningsAsErrors": false
+  },
+  "filename": {
+    "maxLength": 240,
+    "forbiddenChars": ["\u0000", "/", "\\", ":", "*", "?", "\"", "<", ">", "|"],
+    "reservedNames": ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"],
+    "minSegments": 4,
+    "maxSegments": 4
+  },
+  "title": {
+    "minLength": 1,
+    "maxLength": 120,
+    "forbiddenChars": ["\u0000", "\uFFFD"],
+    "controlCharPattern": "^[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]+$"
+  },
+  "date": {
+    "minYear": 2000,
+    "maxYear": 2099,
+    "pattern": "^\\d{4}$",
+    "fallback": "undated"
+  },
+  "source": {
+    "maxLength": 80,
+    "minLength": 1,
+    "allowedPattern": "^[\\p{L}\\p{N}_.-]+$",
+    "forbidden": ["/", "\\", "..", "\u0000"],
+    "fallback": "unknown"
+  },
+  "slug": {
+    "minLength": 1,
+    "maxLength": 120,
+    "forbiddenPattern": "[\\u0000-\\u001F\\u007F/\\\\]",
+    "allowedPattern": "^[\\p{L}\\p{N}\\p{P}\\p{S} -]+$",
+    "duplicateScope": "year-column-slug",
+    "onDuplicate": "error"
+  },
+  "path": {
+    "forbidAbsolute": true,
+    "forbidTraversal": true,
+    "forbidBackslash": true,
+    "forbidControlChars": true,
+    "requireWithinRoot": true,
+    "maxDepth": 4,
+    "allowedSeparators": ["/"]
+  },
+  "encoding": {
+    "expected": "utf-8",
+    "strict": true,
+    "forbidBom": true,
+    "forbidReplacementChar": true,
+    "forbidControlChars": true,
+    "controlCharPattern": "[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]"
+  },
+  "reporting": {
+    "maxValueLength": 120,
+    "collectAll": true
+  }
+}
