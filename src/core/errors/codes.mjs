@@ -179,3 +179,16 @@ export function interpolate(template, context = {}) {
       : match,
   );
 }
+
+export function describeError(code, context = {}) {
+  const meta = ERROR_CODES[code];
+  if (!meta) {
+    throw new RangeError(`Unknown validation error code: ${code}`);
+  }
+  return {
+    code,
+    severity: context.severity || meta.severity,
+    message: interpolate(meta.message, context),
+    hint: meta.hint,
+  };
+}
