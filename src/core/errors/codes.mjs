@@ -165,3 +165,9 @@ export const ERROR_CODES = Object.freeze({
     hint: 'Register the rule before adding it to a validation profile.',
   }),
 });
+
+export const ERROR_CODE_LIST = Object.freeze(Object.keys(ERROR_CODES));
+
+export function isErrorCode(code) {
+  return typeof code === 'string' && Object.hasOwn(ERROR_CODES, code);
+}
