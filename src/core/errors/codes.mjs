@@ -171,3 +171,11 @@ export const ERROR_CODE_LIST = Object.freeze(Object.keys(ERROR_CODES));
 export function isErrorCode(code) {
   return typeof code === 'string' && Object.hasOwn(ERROR_CODES, code);
 }
+
+export function interpolate(template, context = {}) {
+  return String(template).replace(/\{(\w+)\}/g, (match, key) =>
+    Object.hasOwn(context, key) && context[key] !== undefined
+      ? String(context[key])
+      : match,
+  );
+}
