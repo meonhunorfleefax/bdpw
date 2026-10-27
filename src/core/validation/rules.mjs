@@ -65,3 +65,53 @@ export function validateFilename(filename, rules, ctx) {
   }
   return name;
 }
+
+export function validateTitle(title, rules, ctx) {
+  const cfg = rules.title;
+  const text = typeof title === 'string' ? title : '';
+  if (text.length === 0 || text.trim().length === 0) {
+    fail('E_TITLE_EMPTY', ctx, {}, { value: text });
+  }
+  const forbidden = findForbidden(text, cfg.forbiddenChars || []);
+  if (forbidden) {
+    fail('E_TITLE_FORBIDDEN_CHAR', ctx, { char: forbidden.ch, index: forbidden.index }, { value: text });
+  }
+  const controlRe = new RegExp(cfg.controlCharPattern);
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const isControl = controlRe.test(ch);
+    const isLoneSurrogate = /[\uD800-\uDFFF]/.test(ch) && !hasSurrogatePair(text.slice(Math.max(0, i - 1), i + 2));
+    if (isControl || isLoneSurrogate) {
+      fail('E_TITLE_CONTROL_CHAR', ctx, { index: i, char: `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}` }, { value: text });
+    }
+  }
+  if (cfg.minLength > 0 && text.length < cfg.minLength) {
+    fail('E_TITLE_EMPTY', ctx, { min: cfg.minLength }, { value: text });
+  }
+  if (cfg.maxLength > 0 && text.length > cfg.maxLength) {
+    fail('E_TITLE_TOO_LONG', ctx, { actual: text.length, max: cfg.maxLength }, { value: text });
+  }
+  return text;
+}
+
+export function validateDate(year, rules, ctx) {
+  const cfg = rules.date;
+  const value = typeof year === 'string' ? year : String(year ?? '');
+  if (value === cfg.fallback) return value;
+  if (value === '') {
+    fail('E_DATE_INVALID_FORMAT', ctx, { value, pattern: cfg.pattern }, { value });
+  }
+  if (!new RegExp(cfg.pattern).test(value)) {
+    fail('E_DATE_INVALID_FORMAT', ctx, { value, pattern: cfg.pattern }, { value });
+  }
+  const numeric = Number(value);
+  if (!Number.isInteger(numeric) || numeric < cfg.minYear || numeric > cfg.maxYear) {
+    fail('E_DATE_OUT_OF_RANGE', ctx, {
+      value: numeric,
+      min: cfg.minYear,
+      max: cfg.maxYear,
+      fallback: cfg.fallback,
+    }, { value });
+  }
+  return value;
+}
