@@ -58,3 +58,7 @@ export class ValidationError extends Error {
     };
   }
 }
+
+export function isValidationError(value) {
+  return value instanceof ValidationError;
+}
