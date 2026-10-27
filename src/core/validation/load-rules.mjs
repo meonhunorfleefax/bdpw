@@ -14,3 +14,13 @@ function invalid(detail) {
     details: { detail },
   });
 }
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    invalid(`${file}: ${err.message}`);
+  }
+}
+
+const REQUIRED_SECTIONS = ['filename', 'title', 'date', 'source', 'slug', 'path', 'encoding'];
