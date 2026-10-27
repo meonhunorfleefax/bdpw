@@ -24,3 +24,44 @@ function readJson(file) {
 }
 
 const REQUIRED_SECTIONS = ['filename', 'title', 'date', 'source', 'slug', 'path', 'encoding'];
+
+/** Merge rule sections from validation-rules.json and content-taxonomy.json. */
+export function loadRules({ rulesPath = DEFAULT_RULES_PATH, taxonomyPath = DEFAULT_TAXONOMY_PATH } = {}) {
+  const rules = readJson(rulesPath);
+  const taxonomy = readJson(taxonomyPath);
+  for (const section of REQUIRED_SECTIONS) {
+    if (!rules[section] || typeof rules[section] !== 'object') {
+      invalid(`missing section "${section}"`);
+    }
+  }
+  const merged = {
+    ...rules,
+    delimiter: taxonomy.filename?.delimiter ?? '--',
+    extension: taxonomy.filename?.extension ?? '.md',
+    canonical: taxonomy.filename?.canonical ?? '{year}--{column}--{slug}--{source}.md',
+    contentRoot: taxonomy.contentRoot ?? 'content',
+    columns: taxonomy.columns ?? [],
+    rootDocs: taxonomy.rootDocs ?? [],
+    source: {
+      ...rules.source,
+      forbidden: taxonomy.source?.forbidden ?? rules.source.forbidden,
+      fallback: taxonomy.source?.fallback ?? rules.source.fallback,
+    },
+    slug: {
+      ...rules.slug,
+      maxLength: taxonomy.slug?.maxLength ?? rules.slug.maxLength,
+    },
+    date: {
+      ...rules.date,
+      minYear: taxonomy.year?.min ?? rules.date.minYear,
+      maxYear: taxonomy.year?.max ?? rules.date.maxYear,
+      fallback: taxonomy.year?.fallback ?? rules.date.fallback,
+      pattern: taxonomy.year?.pattern ?? rules.date.pattern,
+    },
+    path: {
+      ...rules.path,
+      root: taxonomy.contentRoot ?? 'content',
+    },
+  };
+  return merged;
+}
