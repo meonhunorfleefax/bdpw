@@ -168,3 +168,43 @@ export function validateSlug(slug, rules, ctx) {
   }
   return value;
 }
+
+export function validatePath(inputPath, rules, ctx) {
+  const cfg = rules.path;
+  const name = typeof inputPath === 'string' ? inputPath : '';
+  if (name === '') {
+    fail('E_PATH_OUTSIDE_ROOT', ctx, { root: cfg.root || 'content' }, { value: name });
+  }
+  const controlRe = new RegExp(cfg.controlCharPattern, 'u');
+  for (const ch of name) {
+    if (controlRe.test(ch)) {
+      fail('E_PATH_CONTROL_CHAR', ctx, { index: name.indexOf(ch) }, { value: name });
+    }
+  }
+  if (cfg.forbidAbsolute && !ctx.allowAbsolute && (/^[A-Za-z]:/.test(name) || name.startsWith('\\'))) {
+    fail('E_PATH_ABSOLUTE', ctx, {}, { value: name });
+  }
+  if (cfg.forbidBackslash && name.includes('\\')) {
+    fail('E_PATH_INVALID_SEPARATOR', ctx, { char: '\\' }, { value: name });
+  }
+  if (cfg.forbidAbsolute && !ctx.allowAbsolute && name.startsWith('/')) {
+    fail('E_PATH_ABSOLUTE', ctx, {}, { value: name });
+  }
+  const segments = name.split('/');
+  const relevant = cfg.requireWithinRoot && ctx.contentRoot
+    ? segments.slice(ctx.contentRoot.split('/').length)
+    : segments;
+  for (const segment of relevant) {
+    if (cfg.forbidTraversal && (segment === '.' || segment === '..')) {
+      fail('E_PATH_TRAVERSAL', ctx, { segment }, { value: name });
+    }
+  }
+  if (cfg.maxDepth > 0 && segments.length > cfg.maxDepth) {
+    fail('E_PATH_TOO_DEEP', ctx, { actual: segments.length, max: cfg.maxDepth }, { value: name });
+  }
+  if (cfg.requireWithinRoot && ctx.contentRoot && !name.startsWith(`${ctx.contentRoot}/`)) {
+    fail('E_PATH_OUTSIDE_ROOT', ctx, { root: ctx.contentRoot }, { value: name });
+  }
+  return name;
+}
+
