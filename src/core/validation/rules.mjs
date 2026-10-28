@@ -208,3 +208,67 @@ export function validatePath(inputPath, rules, ctx) {
   return name;
 }
 
+export function validateEncoding(bytes, rules, ctx) {
+  const cfg = rules.encoding;
+  const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes ?? '');
+  if (cfg.forbidBom && buffer.length >= 3 && buffer[0] === 0xEF && buffer[1] === 0xBB && buffer[2] === 0xBF) {
+    fail('E_ENCODING_BOM', ctx, {}, { value: '<BOM>' });
+  }
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: cfg.strict }).decode(buffer);
+  } catch (err) {
+    fail('E_ENCODING_INVALID_UTF8', ctx, { detail: err.message }, { value: `<${buffer.length} bytes>` });
+  }
+  if (cfg.forbidReplacementChar) {
+    const index = text.indexOf('\uFFFD');
+    if (index >= 0) {
+      fail('E_ENCODING_REPLACEMENT_CHAR', ctx, { index }, { value: text });
+    }
+  }
+  if (cfg.forbidControlChars) {
+    const controlRe = new RegExp(cfg.controlCharPattern, 'u');
+    for (let i = 0; i < text.length; i++) {
+      if (controlRe.test(text[i])) {
+        fail('E_ENCODING_CONTROL_CHAR', ctx, {
+          index: i,
+          char: `U+${text[i].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`,
+        }, { value: text });
+      }
+    }
+  }
+  return text;
+}
+
+export function validateDuplicateSlug(key, index, rules, ctx) {
+  const cfg = rules.slug;
+  if (cfg.onDuplicate !== 'error') return;
+  const existing = index.get(key);
+  if (existing) {
+    fail('E_SLUG_DUPLICATE', ctx, {
+      value: key,
+      scope: cfg.duplicateScope,
+      otherFile: existing.filePath,
+    }, { value: key });
+  }
+  index.set(key, { filePath: ctx.filePath });
+}
+
+export const RULE_REGISTRY = Object.freeze({
+  filename: validateFilename,
+  title: validateTitle,
+  date: validateDate,
+  source: validateSource,
+  slug: validateSlug,
+  path: validatePath,
+  encoding: validateEncoding,
+  duplicateSlug: validateDuplicateSlug,
+});
+
+export function getRule(name) {
+  const rule = RULE_REGISTRY[name];
+  if (!rule) {
+    throw new ValidationError('E_RULE_UNKNOWN', { rule: name, details: { rule: name } });
+  }
+  return rule;
+}
