@@ -115,3 +115,56 @@ export function validateDate(year, rules, ctx) {
   }
   return value;
 }
+
+export function validateSource(source, rules, ctx, { allowFallback = true } = {}) {
+  const cfg = rules.source;
+  const value = typeof source === 'string' ? source : String(source ?? '');
+  if (value === '') {
+    if (allowFallback) {
+      throw new ValidationError('E_SOURCE_EMPTY', {
+        ...ctx,
+        details: { ...ctx.details, fallback: cfg.fallback },
+        value,
+      });
+    }
+    fail('E_SOURCE_EMPTY', ctx, { fallback: cfg.fallback }, { value });
+  }
+  const hit = findForbiddenToken(value, cfg.forbidden);
+  if (hit) {
+    fail('E_SOURCE_FORBIDDEN', ctx, { token: hit }, { value });
+  }
+  if (cfg.minLength > 0 && value.length < cfg.minLength) {
+    fail('E_SOURCE_EMPTY', ctx, { fallback: cfg.fallback }, { value });
+  }
+  if (cfg.maxLength > 0 && value.length > cfg.maxLength) {
+    fail('E_SOURCE_TOO_LONG', ctx, { actual: value.length, max: cfg.maxLength }, { value });
+  }
+  if (cfg.allowedPattern && !new RegExp(cfg.allowedPattern, 'u').test(value)) {
+    const bad = [...value].find((ch) => !new RegExp(cfg.allowedPattern, 'u').test(ch)) || value[0];
+    fail('E_SOURCE_INVALID_CHAR', ctx, { char: bad }, { value });
+  }
+  return value;
+}
+
+export function validateSlug(slug, rules, ctx) {
+  const cfg = rules.slug;
+  const value = typeof slug === 'string' ? slug : String(slug ?? '');
+  if (value.trim() === '') {
+    fail('E_SLUG_EMPTY', ctx, {}, { value });
+  }
+  const forbiddenRe = new RegExp(cfg.forbiddenPattern, 'u');
+  const allowedRe = cfg.allowedPattern ? new RegExp(cfg.allowedPattern, 'u') : null;
+  for (const ch of value) {
+    const index = value.indexOf(ch);
+    if (forbiddenRe.test(ch) || (allowedRe && !allowedRe.test(ch))) {
+      fail('E_SLUG_INVALID_CHAR', ctx, { char: ch, index }, { value });
+    }
+  }
+  if (cfg.minLength > 0 && value.length < cfg.minLength) {
+    fail('E_SLUG_EMPTY', ctx, {}, { value });
+  }
+  if (cfg.maxLength > 0 && value.length > cfg.maxLength) {
+    fail('E_SLUG_TOO_LONG', ctx, { actual: value.length, max: cfg.maxLength }, { value });
+  }
+  return value;
+}
