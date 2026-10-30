@@ -146,3 +146,30 @@ test('validateContent collects multiple issues with path and field context', () 
   assert.ok(codes.has('E_TITLE_EMPTY'));
   assert.ok(codes.has('E_ENCODING_INVALID_UTF8'));
 });
+
+test('validateBatch detects duplicate slug within year/column scope', () => {
+  const fileA = 'content/2026/first/2026--first--同题--来源A.md';
+  const fileB = 'content/2026/first/2026--first--同题--来源B.md';
+  const fileC = 'content/2027/first/2027--first--同题--来源A.md';
+  const batch = validateBatch([
+    { filePath: fileA },
+    { filePath: fileB },
+    { filePath: fileC },
+  ], { rules });
+  assert.equal(batch.total, 3);
+  assert.equal(batch.valid, false);
+  assert.equal(batch.errors.length, 1);
+  assert.equal(batch.errors[0].code, 'E_SLUG_DUPLICATE');
+  assert.equal(batch.errors[0].field, 'duplicateSlug');
+  assert.equal(batch.errors[0].filePath, fileB);
+  assert.equal(batch.errors[0].details.otherFile, fileA);
+});
+
+test('unknown rules and invalid config produce structured errors', () => {
+  expectCode('E_RULE_UNKNOWN', () => getRule('doesNotExist'));
+  assert.throws(() => loadRules({ rulesPath: 'config/does-not-exist.json' }), (err) => {
+    assert.equal(err.code, 'E_CONFIG_INVALID');
+    return true;
+  });
+  assert.ok(ERROR_CODES.E_PATH_TRAVERSAL.severity === 'error');
+});
