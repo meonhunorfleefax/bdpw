@@ -35,3 +35,47 @@ function parseCanonical(filePath, rules) {
  * @param {object} input - { filePath, title?, bytes? }
  * @param {object} [options] - { rules, collectAll, duplicateIndex, allowAbsolute }
  */
+export function validateContent(input, options = {}) {
+  const rules = options.rules || loadRules();
+  const collectAll = options.reporting?.collectAll ?? rules.reporting?.collectAll ?? true;
+  const filePath = input?.filePath ?? '';
+  const issues = [];
+  const run = (field, fn) => {
+    try {
+      return fn(contextFor(filePath, field, rules, { allowAbsolute: options.allowAbsolute }));
+    } catch (err) {
+      pushIssue(issues, err, collectAll);
+      return undefined;
+    }
+  };
+
+  run('path', (ctx) => getRule('path')(filePath, rules, ctx));
+  const filename = filePath.split('/').pop() || '';
+  run('filename', (ctx) => getRule('filename')(filename, rules, ctx));
+
+  const parsed = parseCanonical(filePath, rules);
+  if (parsed) {
+    run('date', (ctx) => getRule('date')(parsed.year, rules, ctx));
+    run('slug', (ctx) => getRule('slug')(parsed.slug, rules, ctx));
+    run('source', (ctx) => getRule('source')(parsed.source, rules, ctx, { allowFallback: false }));
+    if (options.duplicateIndex) {
+      const key = `${parsed.year}/${parsed.column}/${parsed.slug}`;
+      run('duplicateSlug', (ctx) => getRule('duplicateSlug')(key, options.duplicateIndex, rules, ctx));
+    }
+  }
+
+  if (input?.title !== undefined) {
+    run('title', (ctx) => getRule('title')(input.title, rules, ctx));
+  }
+  if (input?.bytes !== undefined) {
+    run('encoding', (ctx) => getRule('encoding')(input.bytes, rules, ctx));
+  }
+
+  return {
+    valid: issues.length === 0,
+    filePath,
+    issues,
+    errors: issues.filter((i) => i.severity === 'error'),
+    warnings: issues.filter((i) => i.severity === 'warning'),
+  };
+}
