@@ -104,3 +104,45 @@ test('slug rules: empty, forbidden chars, length', () => {
   expectCode('E_SLUG_INVALID_CHAR', () => rule('a\u0000b', rules, ctx('slug')));
   expectCode('E_SLUG_TOO_LONG', () => rule('x'.repeat(rules.slug.maxLength + 1), rules, ctx('slug')));
 });
+
+test('path rules: absolute, traversal, backslash, depth, root containment, control chars', () => {
+  const rule = getRule('path');
+  const good = 'content/2026/first/2026--first--标题--来源.md';
+  assert.equal(rule(good, rules, ctx('path')), good);
+  expectCode('E_PATH_ABSOLUTE', () => rule('/etc/passwd', rules, ctx('path')));
+  expectCode('E_PATH_ABSOLUTE', () => rule('C:\\content\\a.md', rules, ctx('path')));
+  expectCode('E_PATH_INVALID_SEPARATOR', () => rule('content\\2026\\a.md', rules, ctx('path')));
+  expectCode('E_PATH_TRAVERSAL', () => rule('content/2026/../../secret.md', rules, ctx('path')));
+  expectCode('E_PATH_TOO_DEEP', () => rule('content/2026/first/extra/a/b.md', rules, ctx('path')));
+  expectCode('E_PATH_OUTSIDE_ROOT', () => rule('other/2026/first/a.md', rules, ctx('path')));
+  expectCode('E_PATH_CONTROL_CHAR', () => rule('content/2026/first/a\u0000.md', rules, ctx('path')));
+});
+
+test('encoding rules: BOM, invalid UTF-8, replacement char, control chars', () => {
+  const rule = getRule('encoding');
+  assert.equal(rule(Buffer.from('中文标题\n正文', 'utf8'), rules, ctx('encoding')), '中文标题\n正文');
+  expectCode('E_ENCODING_BOM', () => rule(Buffer.from([0xEF, 0xBB, 0xBF, 0x61]), rules, ctx('encoding')));
+  expectCode('E_ENCODING_INVALID_UTF8', () => rule(Buffer.from([0xFF, 0xFE, 0x80]), rules, ctx('encoding')));
+  expectCode('E_ENCODING_REPLACEMENT_CHAR', () => rule(Buffer.from('坏\ufffd字', 'utf8'), rules, ctx('encoding')));
+  expectCode('E_ENCODING_CONTROL_CHAR', () => rule(Buffer.from('正文\u0001尾', 'utf8'), rules, ctx('encoding')));
+  assert.equal(rule(Buffer.from('行1\r\n行2\t制表', 'utf8'), rules, ctx('encoding')), '行1\r\n行2\t制表');
+});
+
+test('validateContent collects multiple issues with path and field context', () => {
+  const result = validateContent({
+    filePath: 'content/1999/first/1999--first--' + 'x'.repeat(130) + '--a/b.md',
+    title: '',
+    bytes: Buffer.from([0xFF]),
+  }, { rules });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.length >= 5);
+  for (const issue of result.issues) {
+    assert.equal(issue.filePath, 'content/1999/first/1999--first--' + 'x'.repeat(130) + '--a/b.md');
+    assert.ok(issue.field);
+    assert.ok(isErrorCode(issue.code));
+  }
+  const codes = new Set(result.issues.map((i) => i.code));
+  assert.ok(codes.has('E_DATE_OUT_OF_RANGE'));
+  assert.ok(codes.has('E_TITLE_EMPTY'));
+  assert.ok(codes.has('E_ENCODING_INVALID_UTF8'));
+});
