@@ -79,3 +79,21 @@ export function validateContent(input, options = {}) {
     warnings: issues.filter((i) => i.severity === 'warning'),
   };
 }
+
+/** Validate a collection of file descriptors and report duplicate slugs across them. */
+export function validateBatch(inputs, options = {}) {
+  const rules = options.rules || loadRules();
+  const duplicateIndex = new Map();
+  const results = inputs.map((input) =>
+    validateContent(input, { ...options, rules, duplicateIndex }),
+  );
+  const issues = results.flatMap((r) => r.issues);
+  return {
+    valid: issues.every((i) => i.severity !== 'error'),
+    total: results.length,
+    results,
+    issues,
+    errors: issues.filter((i) => i.severity === 'error'),
+    warnings: issues.filter((i) => i.severity === 'warning'),
+  };
+}
