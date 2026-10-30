@@ -71,3 +71,36 @@ test('title rules: empty, forbidden, control/lone surrogate, length', () => {
   expectCode('E_TITLE_CONTROL_CHAR', () => rule('\uD800', rules, ctx('title')));
   assert.equal(rule('😀 emoji 标题', rules, ctx('title')), '😀 emoji 标题');
 });
+
+test('date rules: valid range, fallback, format and bounds', () => {
+  const rule = getRule('date');
+  assert.equal(rule('2026', rules, ctx('date')), '2026');
+  assert.equal(rule('undated', rules, ctx('date')), 'undated');
+  expectCode('E_DATE_INVALID_FORMAT', () => rule('26', rules, ctx('date')));
+  expectCode('E_DATE_INVALID_FORMAT', () => rule('', rules, ctx('date')));
+  expectCode('E_DATE_OUT_OF_RANGE', () => rule('1999', rules, ctx('date')));
+  expectCode('E_DATE_OUT_OF_RANGE', () => rule('2100', rules, ctx('date')));
+});
+
+test('source rules: forbidden tokens, length, allowed chars, empty fallback', () => {
+  const rule = getRule('source');
+  assert.equal(rule('财经观察', rules, ctx('source')), '财经观察');
+  expectCode('E_SOURCE_FORBIDDEN', () => rule('a/b', rules, ctx('source')));
+  expectCode('E_SOURCE_FORBIDDEN', () => rule('a..b', rules, ctx('source')));
+  expectCode('E_SOURCE_TOO_LONG', () => rule('s'.repeat(rules.source.maxLength + 1), rules, ctx('source')));
+  expectCode('E_SOURCE_INVALID_CHAR', () => rule('来源!', rules, ctx('source')));
+  let emptyErr;
+  try { rule('', rules, ctx('source')); } catch (err) { emptyErr = err; }
+  assert.equal(emptyErr.code, 'E_SOURCE_EMPTY');
+  assert.equal(emptyErr.severity, 'warning');
+  expectCode('E_SOURCE_EMPTY', () => rule('', rules, ctx('source'), { allowFallback: false }));
+});
+
+test('slug rules: empty, forbidden chars, length', () => {
+  const rule = getRule('slug');
+  assert.equal(rule('见解：大发彩神vI', rules, ctx('slug')), '见解：大发彩神vI');
+  expectCode('E_SLUG_EMPTY', () => rule('---', rules, ctx('slug')));
+  expectCode('E_SLUG_INVALID_CHAR', () => rule('a/b', rules, ctx('slug')));
+  expectCode('E_SLUG_INVALID_CHAR', () => rule('a\u0000b', rules, ctx('slug')));
+  expectCode('E_SLUG_TOO_LONG', () => rule('x'.repeat(rules.slug.maxLength + 1), rules, ctx('slug')));
+});
