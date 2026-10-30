@@ -31,3 +31,43 @@ test('error catalog is complete, stable and interpolates context', () => {
   assert.throws(() => describeError('E_NOT_REAL'), RangeError);
   assert.throws(() => new ValidationError('E_NOT_REAL'), RangeError);
 });
+
+test('ValidationError carries file path, field context and JSON diagnostics', () => {
+  const err = new ValidationError('E_SLUG_DUPLICATE', {
+    filePath: 'content/2026/first/2026--first--重复--来源.md',
+    field: 'duplicateSlug',
+    value: '2026/first/重复',
+    details: { value: '2026/first/重复', scope: 'year-column-slug', otherFile: 'content/2026/first/2026--first--重复--其他.md' },
+  });
+  assert.equal(err.name, 'ValidationError');
+  assert.equal(err.severity, 'error');
+  assert.match(err.formatDiagnostic(), /content\/2026\/first\/.*:: duplicateSlug: \[E_SLUG_DUPLICATE\]/);
+  assert.match(err.formatDiagnostic(), /其他\.md/);
+  const json = err.toJSON();
+  assert.equal(json.code, 'E_SLUG_DUPLICATE');
+  assert.equal(json.field, 'duplicateSlug');
+  assert.equal(json.details.otherFile, 'content/2026/first/2026--first--重复--其他.md');
+});
+
+test('filename rules: extension, delimiter, segment count, length, chars, reserved names', () => {
+  const rule = getRule('filename');
+  assert.equal(rule('2026--first--标题--来源.md', rules, ctx('filename')), '2026--first--标题--来源.md');
+  expectCode('E_FILENAME_EXTENSION', () => rule('2026--first--标题--来源.txt', rules, ctx('filename')));
+  expectCode('E_FILENAME_DELIMITER', () => rule('单段.md', rules, ctx('filename')));
+  expectCode('E_FILENAME_SEGMENTS', () => rule('2026--first--标题--多--来源.md', rules, ctx('filename')));
+  expectCode('E_FILENAME_SEGMENTS', () => rule('2026--first----来源.md', rules, ctx('filename')));
+  expectCode('E_FILENAME_TOO_LONG', () => rule(`2026--first--${'长'.repeat(300)}--来源.md`, rules, ctx('filename')));
+  expectCode('E_FILENAME_FORBIDDEN_CHAR', () => rule('2026--first--标:题--来源.md', rules, ctx('filename')));
+  expectCode('E_FILENAME_RESERVED', () => rule('CON--first--标题--来源.md', rules, ctx('filename')));
+});
+
+test('title rules: empty, forbidden, control/lone surrogate, length', () => {
+  const rule = getRule('title');
+  assert.equal(rule('正常标题', rules, ctx('title')), '正常标题');
+  expectCode('E_TITLE_EMPTY', () => rule('   ', rules, ctx('title')));
+  expectCode('E_TITLE_TOO_LONG', () => rule('x'.repeat(rules.title.maxLength + 1), rules, ctx('title')));
+  expectCode('E_TITLE_FORBIDDEN_CHAR', () => rule('坏\ufffd标题', rules, ctx('title')));
+  expectCode('E_TITLE_CONTROL_CHAR', () => rule('坏\u0007标题', rules, ctx('title')));
+  expectCode('E_TITLE_CONTROL_CHAR', () => rule('\uD800', rules, ctx('title')));
+  assert.equal(rule('😀 emoji 标题', rules, ctx('title')), '😀 emoji 标题');
+});
