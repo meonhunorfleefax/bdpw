@@ -176,7 +176,10 @@ export function validatePath(inputPath, rules, ctx) {
   if (name === '') {
     fail('E_PATH_OUTSIDE_ROOT', ctx, { root: cfg.root || 'content' }, { value: name });
   }
-  const controlRe = new RegExp(cfg.controlCharPattern, 'u');
+  const pattern = cfg.controlCharPattern
+    || rules.encoding?.controlCharPattern
+    || '[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]';
+  const controlRe = new RegExp(pattern, 'u');
   for (const ch of name) {
     if (controlRe.test(ch)) {
       fail('E_PATH_CONTROL_CHAR', ctx, { index: name.indexOf(ch) }, { value: name });
