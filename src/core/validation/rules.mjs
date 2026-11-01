@@ -150,7 +150,7 @@ export function validateSource(source, rules, ctx, { allowFallback = true } = {}
 export function validateSlug(slug, rules, ctx) {
   const cfg = rules.slug;
   const value = typeof slug === 'string' ? slug : String(slug ?? '');
-  if (value.trim() === '') {
+  if (value.trim() === '' || /^[\s\-]+$/.test(value)) {
     fail('E_SLUG_EMPTY', ctx, {}, { value });
   }
   const forbiddenRe = new RegExp(cfg.forbiddenPattern, 'u');
