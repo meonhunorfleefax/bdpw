@@ -19,6 +19,12 @@ function pushIssue(issues, err, collectAll) {
   if (!collectAll) throw err;
 }
 
+function filenameWithinContent(filePath, rules) {
+  const segments = String(filePath).split('/');
+  const rootDepth = (rules.contentRoot || 'content').split('/').length;
+  return segments.slice(rootDepth).join('/') || segments[segments.length - 1] || '';
+}
+
 function parseCanonical(filePath, rules) {
   const delimiter = rules.delimiter;
   const base = filePath.split('/').pop().replace(/\.[^.]+$/, '');
