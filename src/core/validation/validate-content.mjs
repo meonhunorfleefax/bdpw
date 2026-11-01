@@ -27,7 +27,7 @@ function filenameWithinContent(filePath, rules) {
 
 function parseCanonical(filePath, rules) {
   const delimiter = rules.delimiter;
-  const base = filePath.split('/').pop().replace(/\.[^.]+$/, '');
+  const base = filenameWithinContent(filePath, rules).replace(/\.[^.]+$/, '');
   const parts = base.split(delimiter);
   if (parts.length !== 4) return null;
   const [year, column, slug, source] = parts;
