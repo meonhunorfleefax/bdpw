@@ -31,7 +31,7 @@ function parseCanonical(filePath, rules) {
   const parts = base.split(delimiter);
   if (parts.length !== 4) return null;
   const [year, column, slug, source] = parts;
-  if (!/^\d{4}$/.test(year)) return null;
+  if (!/^\d{4}$/.test(year) && year !== rules.date?.fallback) return null;
   if (!rules.columns.some((c) => c.id === column)) return null;
   return { year, column, slug, source };
 }
