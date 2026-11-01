@@ -43,9 +43,6 @@ export function validateFilename(filename, rules, ctx) {
     fail('E_FILENAME_TOO_LONG', ctx, { actual: name.length, max: cfg.maxLength }, { value: name });
   }
   const stem = name.includes('.') ? name.slice(0, name.indexOf('.')) : name;
-  if (cfg.reservedNames.includes(stem.toUpperCase())) {
-    fail('E_FILENAME_RESERVED', ctx, { name: stem }, { value: name });
-  }
   const delimiter = rules.delimiter || '--';
   const base = name.endsWith(ext) ? name.slice(0, -ext.length) : name;
   const structureHit = findForbidden(base, cfg.forbiddenChars.filter((ch) => ch !== '.'));
