@@ -44,6 +44,10 @@ export function validateFilename(filename, rules, ctx) {
   }
   const stem = name.includes('.') ? name.slice(0, name.indexOf('.')) : name;
   const delimiter = rules.delimiter || '--';
+  const firstSegment = stem.split(delimiter)[0];
+  if (cfg.reservedNames.includes(stem.toUpperCase()) || cfg.reservedNames.includes(firstSegment.toUpperCase())) {
+    fail('E_FILENAME_RESERVED', ctx, { name: firstSegment }, { value: name });
+  }
   const base = name.endsWith(ext) ? name.slice(0, -ext.length) : name;
   const structureHit = findForbidden(base, cfg.forbiddenChars.filter((ch) => ch !== '.'));
   if (structureHit) {
