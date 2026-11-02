@@ -77,6 +77,11 @@ export function validateContent(input, options = {}) {
     run('encoding', (ctx) => getRule('encoding')(input.bytes, rules, ctx));
   }
 
+  const errors = issues.filter((i) => i.severity === 'error' || i.severity === 'fatal');
+  const warnings = issues.filter((i) => i.severity === 'warning');
+  const treatWarningsAsErrors = options.treatWarningsAsErrors
+    ?? rules.severity?.treatWarningsAsErrors
+    ?? false;
   return {
     valid: issues.length === 0,
     filePath,
