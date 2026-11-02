@@ -83,7 +83,7 @@ export function validateContent(input, options = {}) {
     ?? rules.severity?.treatWarningsAsErrors
     ?? false;
   return {
-    valid: issues.length === 0,
+    valid: errors.length === 0 && (!treatWarningsAsErrors || warnings.length === 0),
     filePath,
     issues,
     errors: issues.filter((i) => i.severity === 'error'),
