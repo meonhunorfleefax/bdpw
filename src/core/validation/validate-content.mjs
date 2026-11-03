@@ -99,6 +99,11 @@ export function validateBatch(inputs, options = {}) {
     validateContent(input, { ...options, rules, duplicateIndex }),
   );
   const issues = results.flatMap((r) => r.issues);
+  const errors = issues.filter((i) => i.severity === 'error' || i.severity === 'fatal');
+  const warnings = issues.filter((i) => i.severity === 'warning');
+  const treatWarningsAsErrors = options.treatWarningsAsErrors
+    ?? rules.severity?.treatWarningsAsErrors
+    ?? false;
   return {
     valid: issues.every((i) => i.severity !== 'error'),
     total: results.length,
