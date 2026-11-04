@@ -105,7 +105,7 @@ export function validateBatch(inputs, options = {}) {
     ?? rules.severity?.treatWarningsAsErrors
     ?? false;
   return {
-    valid: issues.every((i) => i.severity !== 'error'),
+    valid: errors.length === 0 && (!treatWarningsAsErrors || warnings.length === 0),
     total: results.length,
     results,
     issues,
