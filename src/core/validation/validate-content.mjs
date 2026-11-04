@@ -109,7 +109,7 @@ export function validateBatch(inputs, options = {}) {
     total: results.length,
     results,
     issues,
-    errors: issues.filter((i) => i.severity === 'error'),
-    warnings: issues.filter((i) => i.severity === 'warning'),
+    errors,
+    warnings,
   };
 }
