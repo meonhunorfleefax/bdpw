@@ -34,3 +34,17 @@ export function bigrams(text) {
   }
   return set;
 }
+
+/** Dice coefficient over character bigrams, in [0, 1]. */
+export function similarity(left, right) {
+  const a = bigrams(left);
+  const b = bigrams(right);
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const gram of a) {
+    if (b.has(gram)) shared++;
+  }
+  return (2 * shared) / (a.size + b.size);
+}
+
+/** Find exact duplicate references within a collection of entries. */
