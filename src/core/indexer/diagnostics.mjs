@@ -48,3 +48,56 @@ export function similarity(left, right) {
 }
 
 /** Find exact duplicate references within a collection of entries. */
+export function findDuplicateRefs(entries, { scope = 'id' } = {}) {
+  const scopes = scope === 'all'
+    ? ['id', 'slug', 'filePath', 'title']
+    : [scope];
+  const issues = [];
+  for (const keyName of scopes) {
+    const seen = new Map();
+    for (const entry of entries) {
+      const value = entry[keyName];
+      if (value === undefined || value === null || value === '') continue;
+      const scopeKey = keyName === 'slug' ? `${entry.year}/${entry.column}/${value}` : value;
+      const compositeKey = `${keyName}:${scopeKey}`;
+      const other = seen.get(compositeKey);
+      if (other) {
+        issues.push(diag('E_INDEX_DUPLICATE_REF', entry.filePath, keyName, value, {
+          scope: keyName === 'slug' ? 'year-column-slug' : keyName,
+          otherFile: other.filePath,
+        }));
+      } else {
+        seen.set(compositeKey, entry);
+      }
+    }
+  }
+  return issues;
+}
+
+/** Report near-duplicate entries sharing a year/column and similar slugs. */
+export function findNearDuplicates(entries, { threshold = 0.8 } = {}) {
+  const buckets = new Map();
+  for (const entry of entries) {
+    const key = `${entry.year}/${entry.column}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(entry);
+  }
+  const issues = [];
+  for (const group of buckets.values()) {
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const left = group[i];
+        const right = group[j];
+        const score = similarity(left.slug, right.slug);
+        if (score >= threshold) {
+          issues.push(diag('E_INDEX_NEAR_DUPLICATE', right.filePath, 'nearDuplicate', right.slug, {
+            score: Number(score.toFixed(3)),
+            otherFile: left.filePath,
+            threshold,
+          }));
+        }
+      }
+    }
+  }
+  return issues;
+}
