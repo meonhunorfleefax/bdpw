@@ -164,6 +164,46 @@ export const ERROR_CODES = Object.freeze({
     message: 'Unknown validation rule "{rule}".',
     hint: 'Register the rule before adding it to a validation profile.',
   }),
+  E_INDEX_FILENAME_UNPARSEABLE: Object.freeze({
+    severity: 'warning',
+    message: 'Cannot derive canonical index fields from filename "{value}".',
+    hint: 'Rename the file to {year}--{column}--{slug}--{source}.md so it can be indexed.',
+  }),
+  E_INDEX_TITLE_EMPTY: Object.freeze({
+    severity: 'warning',
+    message: 'Derived title is empty for "{value}".',
+    hint: 'Provide a descriptive slug between the column and source delimiters.',
+  }),
+  E_INDEX_TITLE_ANOMALY: Object.freeze({
+    severity: 'warning',
+    message: 'Title anomaly "{reason}" at index {index} in "{value}".',
+    hint: 'Normalize the title and rename the file to remove the anomalous characters or delimiter leakage.',
+  }),
+  E_INDEX_SLUG_INVALID: Object.freeze({
+    severity: 'warning',
+    message: 'Derived slug "{value}" violates the configured slug constraints ({reason}).',
+    hint: 'Shorten or sanitize the slug segment of the filename.',
+  }),
+  E_INDEX_DUPLICATE_REF: Object.freeze({
+    severity: 'error',
+    message: 'Duplicate {scope} reference "{value}" (first seen at "{otherFile}").',
+    hint: 'Disambiguate the filename or remove the redundant entry before publishing the manifest.',
+  }),
+  E_INDEX_MISSING_REF: Object.freeze({
+    severity: 'warning',
+    message: 'Missing reference "{value}" declared in "{otherFile}".',
+    hint: 'Restore the referenced file or remove the dangling link from the source document.',
+  }),
+  E_INDEX_NEAR_DUPLICATE: Object.freeze({
+    severity: 'warning',
+    message: 'Near-duplicate entry "{value}" ({score} similar to "{otherFile}").',
+    hint: 'Compare both entries and merge or disambiguate them; score is computed on normalized slugs.',
+  }),
+  E_INDEX_MANIFEST_INVALID: Object.freeze({
+    severity: 'error',
+    message: 'Invalid index manifest: {detail}.',
+    hint: 'Regenerate the manifest with the index CLI before consuming it.',
+  }),
 });
 
 export const ERROR_CODE_LIST = Object.freeze(Object.keys(ERROR_CODES));
