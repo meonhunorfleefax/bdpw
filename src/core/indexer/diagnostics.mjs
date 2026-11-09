@@ -101,3 +101,26 @@ export function findNearDuplicates(entries, { threshold = 0.8 } = {}) {
   }
   return issues;
 }
+
+/** Parse markdown links targeting local `.md` files and report missing targets. */
+export function findMissingRefs(documents, knownPaths) {
+  const known = new Set(knownPaths);
+  const issues = [];
+  for (const doc of documents) {
+    const text = String(doc.body ?? '');
+    const linkRe = /\[[^\]]*\]\(([^)#]+?\.md)(?:#[^)]*)?\)/g;
+    const seen = new Set();
+    for (const match of text.matchAll(linkRe)) {
+      const raw = match[1].trim();
+      if (/^(https?:|mailto:|data:)/i.test(raw)) continue;
+      const resolved = resolveRelativeRef(doc.filePath, raw);
+      if (known.has(resolved) || seen.has(resolved)) continue;
+      seen.add(resolved);
+      issues.push(diag('E_INDEX_MISSING_REF', doc.filePath, 'references', raw, {
+        resolved,
+        otherFile: doc.filePath,
+      }));
+    }
+  }
+  return issues;
+}
