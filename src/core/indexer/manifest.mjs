@@ -124,3 +124,9 @@ export function buildManifest(inputs, options = {}) {
     diagnostics: issues.map((i) => i.toJSON()),
   };
 }
+
+function countWords(text) {
+  const cjk = (text.match(/[\u4E00-\u9FFF]/g) || []).length;
+  const latin = (text.match(/[A-Za-z0-9_]+/g) || []).length;
+  return cjk + latin;
+}
