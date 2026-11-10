@@ -27,3 +27,9 @@ export function sortEntries(entries, sortBy = 'slug') {
       || (a.filePath || '').localeCompare(b.filePath || '', 'zh-CN');
   });
 }
+
+/**
+ * Build a searchable manifest from canonical file descriptors.
+ * @param {Array<{filePath: string, body?: string, refs?: string[]}>} inputs
+ * @param {object} [options] - { taxonomy, nearDuplicateThreshold, declaredRefs }
+ */
