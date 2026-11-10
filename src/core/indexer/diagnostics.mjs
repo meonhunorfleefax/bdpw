@@ -124,3 +124,32 @@ export function findMissingRefs(documents, knownPaths) {
   }
   return issues;
 }
+
+/** Resolve a relative markdown link against the declaring document's directory. */
+export function resolveRelativeRef(fromFile, ref) {
+  const clean = String(ref).replace(/\\/g, '/').replace(/^\.\//, '');
+  if (clean.startsWith('/')) return clean.replace(/^\/+/, '');
+  const dir = String(fromFile).replace(/\\/g, '/').split('/').slice(0, -1);
+  const parts = [...dir];
+  for (const segment of clean.split('/')) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') parts.pop();
+    else parts.push(segment);
+  }
+  return parts.join('/');
+}
+
+/** Detect delimiter leakage in filenames that split into more than 4 segments. */
+export function findDelimiterLeakage(relativePath, taxonomy) {
+  const root = taxonomy.contentRoot.replace(/\/+$/, '');
+  const prefix = `${root}/`;
+  if (!String(relativePath).startsWith(prefix)) return null;
+  const filename = relativePath.slice(prefix.length).split('/').pop() || '';
+  const stem = filename.replace(/\.[^.]+$/, '');
+  const parts = stem.split(taxonomy.filename.delimiter);
+  if (parts.length <= 4) return null;
+  return diag('E_INDEX_TITLE_ANOMALY', relativePath, 'filename', filename, {
+    reason: `filename splits into ${parts.length} segments; title contains "${taxonomy.filename.delimiter}"`,
+    index: stem.indexOf(taxonomy.filename.delimiter, stem.indexOf(parts[1]) + 1),
+  });
+}
