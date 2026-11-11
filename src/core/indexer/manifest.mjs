@@ -130,3 +130,27 @@ function countWords(text) {
   const latin = (text.match(/[A-Za-z0-9_]+/g) || []).length;
   return cjk + latin;
 }
+
+/** Validate the shape of a previously generated manifest. */
+export function validateManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object') {
+    throw manifestIssue('E_INDEX_MANIFEST_INVALID', { detail: 'root must be an object' });
+  }
+  if (!Array.isArray(manifest.entries)) {
+    throw manifestIssue('E_INDEX_MANIFEST_INVALID', { detail: 'missing entries array' });
+  }
+  const seen = new Set();
+  for (const [index, entry] of manifest.entries.entries()) {
+    if (!entry || typeof entry.filePath !== 'string' || typeof entry.slug !== 'string') {
+      throw manifestIssue('E_INDEX_MANIFEST_INVALID', { detail: `entry ${index} missing filePath or slug` });
+    }
+    if (seen.has(entry.filePath)) {
+      throw manifestIssue('E_INDEX_MANIFEST_INVALID', {
+        detail: `duplicate filePath "${entry.filePath}"`,
+        otherFile: entry.filePath,
+      }, entry.filePath);
+    }
+    seen.add(entry.filePath);
+  }
+  return manifest;
+}
