@@ -45,3 +45,33 @@ export function stripLeading(text, chars) {
   }
   return out;
 }
+
+function issue(code, filePath, field, value, details) {
+  return new ValidationError(code, { filePath, field, rule: field, value, details });
+}
+
+/** Produce a normalized slug from a raw slug segment. */
+export function deriveSlug(raw, taxonomy = resolveTaxonomy(), filePath = '') {
+  const cfg = taxonomy.slug;
+  const text = stripLeading(String(raw ?? '').trim(), cfg.stripLeading);
+  let slug = text
+    .replace(/\s+/g, cfg.whitespaceReplacement || '-')
+    .replace(new RegExp(`${escapeRegExp(cfg.whitespaceReplacement || '-')}{2,}`, 'g'), cfg.whitespaceReplacement || '-')
+    .replace(/^-+|-+$/g, '');
+  const issues = [];
+  if (cfg.maxLength > 0 && slug.length > cfg.maxLength) {
+    issues.push(issue('E_INDEX_SLUG_INVALID', filePath, 'slug', slug, {
+      reason: `length ${slug.length} exceeds max ${cfg.maxLength}`,
+    }));
+    slug = slug.slice(0, cfg.maxLength).replace(/-+$/g, '');
+  }
+  if (/[\u0000-\u001F\u007F/\\]/.test(slug)) {
+    issues.push(issue('E_INDEX_SLUG_INVALID', filePath, 'slug', slug, {
+      reason: 'contains control characters or path separators',
+    }));
+    slug = slug.replace(/[\u0000-\u001F\u007F/\\]+/g, '').trim();
+  }
+  return { slug, issues };
+}
+
+/** Derive a human-readable title from the slug segment, reporting anomalies. */
