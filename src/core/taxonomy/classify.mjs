@@ -151,3 +151,55 @@ export function parseCanonicalPath(relativePath, taxonomy = resolveTaxonomy()) {
  * Derive the unified content model for one canonical file path.
  * Returns `{ entry, issues }`; `entry` is null when the path is not canonical.
  */
+export function classifyEntry(relativePath, taxonomy = resolveTaxonomy(), { body = '' } = {}) {
+  const parsed = parseCanonicalPath(relativePath, taxonomy);
+  if (!parsed) {
+    return {
+      entry: null,
+      issues: [issue('E_INDEX_FILENAME_UNPARSEABLE', relativePath, 'filename', relativePath, {
+        expected: taxonomy.filename.canonical,
+      })],
+    };
+  }
+  const issues = [];
+  const { slug, issues: slugIssues } = deriveSlug(parsed.rawSlug, taxonomy, parsed.relativePath);
+  const { title, issues: titleIssues } = deriveTitle(parsed.rawSlug, slug, taxonomy, parsed.relativePath);
+  issues.push(...slugIssues, ...titleIssues);
+
+  const entry = {
+    id: `${parsed.year}/${parsed.column}/${slug || parsed.rawSlug}`,
+    filePath: parsed.relativePath,
+    filename: parsed.filename,
+    year: parsed.year,
+    column: parsed.column,
+    columnLabel: parsed.columnLabel,
+    source: parsed.source,
+    slug,
+    rawSlug: parsed.rawSlug,
+    title: title || slug,
+    date: extractDate(body, parsed.year),
+    tags: [],
+    words: 0,
+    bytes: Buffer.byteLength(body, 'utf8'),
+  };
+  return { entry, issues };
+}
+
+/** Extract an explicit date (YYYY-MM-DD) from body text, falling back to the year bucket. */
+export function extractDate(body, fallbackYear) {
+  const text = String(body ?? '');
+  const match = text.match(/(20\d{2})\s*[年\-/]\s*(\d{1,2})\s*[月\-/]\s*(\d{1,2})\s*日?/);
+  if (match) {
+    const [, year, month, day] = match;
+    const m = Number(month);
+    const d = Number(day);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+  return fallbackYear;
+}
+
+export function escapeRegExp(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
