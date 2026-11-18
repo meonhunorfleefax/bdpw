@@ -114,3 +114,40 @@ export function deriveTitle(rawSlug, slug, taxonomy = resolveTaxonomy(), filePat
 }
 
 /** Split a canonical relative content path into its taxonomy fields. */
+export function parseCanonicalPath(relativePath, taxonomy = resolveTaxonomy()) {
+  const normalized = String(relativePath ?? '').replace(/\\/g, '/');
+  const root = taxonomy.contentRoot.replace(/\/+$/, '');
+  const prefix = `${root}/`;
+  if (!normalized.startsWith(prefix)) return null;
+  const rest = normalized.slice(prefix.length);
+  const segments = rest.split('/');
+  const filename = segments.pop();
+  if (!filename || !filename.endsWith(taxonomy.filename.extension)) return null;
+  const stem = filename.slice(0, -taxonomy.filename.extension.length);
+  const parts = stem.split(taxonomy.filename.delimiter);
+  if (parts.length !== 4) return null;
+  const [year, column, slug, source] = parts;
+  const yearMatch = year.match(new RegExp(taxonomy.year.pattern));
+  const numericYear = yearMatch ? Number(yearMatch[1]) : NaN;
+  const validYear = year === taxonomy.year.fallback
+    || (Number.isInteger(numericYear) && numericYear >= taxonomy.year.min && numericYear <= taxonomy.year.max);
+  if (!validYear) return null;
+  const columnInfo = taxonomy.columns.find((c) => c.id === column);
+  if (!columnInfo) return null;
+  return {
+    relativePath: normalized,
+    filename,
+    stem,
+    year,
+    column: columnInfo.id,
+    columnLabel: columnInfo.label || columnInfo.id,
+    rawSlug: slug,
+    source,
+    directory: segments.join('/'),
+  };
+}
+
+/**
+ * Derive the unified content model for one canonical file path.
+ * Returns `{ entry, issues }`; `entry` is null when the path is not canonical.
+ */
