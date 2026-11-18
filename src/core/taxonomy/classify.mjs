@@ -75,3 +75,42 @@ export function deriveSlug(raw, taxonomy = resolveTaxonomy(), filePath = '') {
 }
 
 /** Derive a human-readable title from the slug segment, reporting anomalies. */
+export function deriveTitle(rawSlug, slug, taxonomy = resolveTaxonomy(), filePath = '') {
+  const cfg = taxonomy.index;
+  const raw = String(rawSlug ?? '');
+  const issues = [];
+  if (raw.trim() === '') {
+    issues.push(issue('E_INDEX_TITLE_EMPTY', filePath, 'title', raw, {}));
+    return { title: '', issues };
+  }
+
+  const anomalies = [];
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/.test(raw)) {
+    anomalies.push('control or replacement character');
+  }
+  if (raw !== raw.trim()) anomalies.push('leading/trailing whitespace');
+  if ((cfg.titlePrefixes || []).some((prefix) => prefix && raw.startsWith(prefix))) {
+    anomalies.push('leading prefix punctuation');
+  }
+  if ((cfg.titleDelimiters || []).some((delimiter) => delimiter && slug.includes(delimiter))) {
+    anomalies.push('unexpected delimiter inside slug');
+  }
+  if (raw.length > (taxonomy.slug?.maxLength ?? 120)) {
+    anomalies.push(`length ${raw.length} exceeds limit`);
+  }
+  for (const reason of anomalies) {
+    issues.push(issue('E_INDEX_TITLE_ANOMALY', filePath, 'title', raw, {
+      reason,
+      index: raw.search(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/),
+    }));
+  }
+
+  let title = stripLeading(raw.trim(), cfg.titlePrefixes || []).trim();
+  title = title.replace(new RegExp(`${escapeRegExp(cfg.whitespaceReplacement || '-')}{2,}`, 'g'), ' ');
+  if (title === '') {
+    issues.push(issue('E_INDEX_TITLE_EMPTY', filePath, 'title', raw, {}));
+  }
+  return { title, issues };
+}
+
+/** Split a canonical relative content path into its taxonomy fields. */
