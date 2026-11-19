@@ -42,6 +42,8 @@ export function loadRules({ rulesPath = DEFAULT_RULES_PATH, taxonomyPath = DEFAU
     contentRoot: taxonomy.contentRoot ?? 'content',
     columns: taxonomy.columns ?? [],
     rootDocs: taxonomy.rootDocs ?? [],
+    index: taxonomy.index ?? {},
+    tags: taxonomy.tags ?? {},
     source: {
       ...rules.source,
       forbidden: taxonomy.source?.forbidden ?? rules.source.forbidden,
