@@ -105,3 +105,23 @@ export function run(argv = []) {
   }
   return { manifest, catalog, changed: !opts.check, checked: opts.check, manifestPath, catalogPath };
 }
+
+function main() {
+  try {
+    const { manifest, changed, checked } = run(process.argv.slice(2));
+    const errs = manifest.summary.errors;
+    const warns = manifest.summary.warnings;
+    console.log(`[build-index] ${checked ? 'CHECK' : 'OK'}: ${manifest.summary.total} entries, `
+      + `${manifest.summary.tags} tags, ${errs} errors, ${warns} warnings`
+      + (changed && checked ? ' (out of date)' : ''));
+    if (checked && changed) process.exitCode = 1;
+    if (!checked && errs > 0) process.exitCode = 1;
+  } catch (err) {
+    console.error(`[build-index] ${err.message}`);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
