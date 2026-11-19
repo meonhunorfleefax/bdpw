@@ -64,3 +64,44 @@ export function collectContent(root, contentRoot = 'content') {
   return results;
 }
 
+export function run(argv = []) {
+  const opts = parseArgs(argv);
+  const rules = loadRules();
+  const inputs = collectContent(opts.root, rules.contentRoot);
+  const manifest = buildManifest(inputs, {
+    taxonomy: {
+      contentRoot: rules.contentRoot,
+      filename: { extension: rules.extension, delimiter: rules.delimiter, canonical: rules.canonical },
+      year: rules.date,
+      source: rules.source,
+      columns: rules.columns,
+      slug: rules.slug,
+      index: rules.index,
+      tags: rules.tags,
+    },
+    nearDuplicateThreshold: opts.threshold,
+  });
+  manifest.generatedAt = new Date().toISOString();
+
+  const manifestPath = opts.manifest || path.join(opts.root, rules.index?.manifestPath || 'data/manifest.json');
+  const catalogPath = opts.catalog || path.join(opts.root, rules.index?.catalogPath || 'docs/catalog.md');
+  const catalog = renderCatalog(manifest);
+
+  if (opts.check && fs.existsSync(manifestPath)) {
+    const current = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    validateManifest(current);
+    const withoutTimestamp = { ...manifest, generatedAt: null };
+    const matches = JSON.stringify(current) === JSON.stringify(withoutTimestamp);
+    if (!matches) {
+      return { manifest, catalog, changed: true, checked: true, manifestPath, catalogPath };
+    }
+  }
+
+  if (!opts.check && !opts.json) {
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+    fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
+    fs.writeFileSync(catalogPath, catalog, 'utf8');
+  }
+  return { manifest, catalog, changed: !opts.check, checked: opts.check, manifestPath, catalogPath };
+}
