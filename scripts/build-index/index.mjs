@@ -45,3 +45,22 @@ export function parseArgs(argv = []) {
 }
 
 /** Recursively collect markdown files under <root>/<contentRoot>. */
+export function collectContent(root, contentRoot = 'content') {
+  const base = path.join(root, contentRoot);
+  if (!fs.existsSync(base)) return [];
+  const results = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name, 'zh-CN'))) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.md')) {
+        const relative = path.relative(root, full).split(path.sep).join('/');
+        results.push({ filePath: relative, body: fs.readFileSync(full, 'utf8') });
+      }
+    }
+  };
+  walk(base);
+  return results;
+}
+
