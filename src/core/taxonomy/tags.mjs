@@ -46,3 +46,20 @@ export function deriveTags(entry, taxonomy = resolveTaxonomy()) {
   }
   return tags.slice(0, cfg.maxPerEntry);
 }
+
+/** Build a tag -> sorted file paths inverted index from entries. */
+export function buildTagIndex(entries, taxonomy = resolveTaxonomy()) {
+  const index = new Map();
+  for (const entry of entries) {
+    const tags = entry.tags?.length ? entry.tags : deriveTags(entry, taxonomy);
+    for (const tag of tags) {
+      if (!index.has(tag)) index.set(tag, []);
+      index.get(tag).push(entry.filePath);
+    }
+  }
+  for (const [tag, paths] of index) {
+    index.set(tag, [...new Set(paths)].sort((a, b) => a.localeCompare(b, 'zh-CN')));
+  }
+  return new Map([...index].sort((a, b) =>
+    a[0].localeCompare(b[0], 'zh-CN') || b[1].length - a[1].length));
+}
