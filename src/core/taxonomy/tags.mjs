@@ -10,3 +10,17 @@ const DEFAULT_TAGS = {
   stripDigits: false,
 };
 
+function normalizeToken(token, cfg) {
+  let value = String(token).trim().toLowerCase();
+  if (cfg.stripDigits) value = value.replace(/\d+/g, '');
+  return value.slice(0, cfg.maxLength);
+}
+
+function splitTokens(text) {
+  return String(text ?? '')
+    .split(/[\s,，、;；:：|｜/\\()（）\[\]【】"'!！?？\-_]+/u)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** Derive ordered, unique tags for a single entry. */
