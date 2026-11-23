@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runner": "node:test",
+  "testDirectory": "tests",
+  "fixtureRoot": "tests/fixtures",
+  "coverage": {
+    "lcovPath": "coverage/lcov.info",
+    "minimum": {
+      "global": {
+        "lines": 60,
+        "branches": 45,
+        "functions": 60
+      },
+      "modules": [
+        {
+          "path": "src/core/errors/",
+          "lines": 90,
+          "branches": 80,
+          "functions": 90
+        },
+        {
+          "path": "src/core/validation/",
+          "lines": 85,
+          "branches": 70,
+          "functions": 85
+        },
+        {
+          "path": "src/core/taxonomy/",
+          "lines": 80,
+          "branches": 65,
+          "functions": 80
+        },
+        {
+          "path": "src/core/indexer/",
+          "lines": 80,
+          "branches": 65,
+          "functions": 80
+        }
+      ]
+    }
+  },
+  "assertions": {
+    "requireValidationErrorCodes": true,
+    "requiredDiagnosticFields": ["code", "severity", "message", "hint", "filePath", "field", "rule", "details"],
+    "requireSerializableDiagnostics": true
+  }
+}
