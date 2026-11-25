@@ -1,0 +1,46 @@
+{
+  "contentRoot": "content",
+  "filename": {
+    "extension": ".md",
+    "delimiter": "--",
+    "canonical": "{year}--{column}--{slug}--{source}.md"
+  },
+  "year": {
+    "pattern": "^(\\d{4})",
+    "min": 2000,
+    "max": 2099,
+    "fallback": "undated"
+  },
+  "source": {
+    "position": "last",
+    "fallback": "unknown",
+    "forbidden": ["/", "\\", "..", "\u0000"]
+  },
+  "columns": [
+    { "id": "douyin", "label": "抖音专栏", "prefixes": ["抖音"] },
+    { "id": "baike", "label": "百科栏目", "prefixes": ["百科"] },
+    { "id": "first", "label": "第一栏目", "prefixes": ["第一"] },
+    { "id": "other", "label": "综合栏目", "prefixes": [], "default": true }
+  ],
+  "slug": {
+    "stripLeading": ["：", ":", "｜", "|", "-", " ", "　"],
+    "whitespaceReplacement": "-",
+    "maxLength": 120
+  },
+  "index": {
+    "titlePrefixes": ["：", ":", "｜", "|", "-", " ", "　"],
+    "titleDelimiters": ["：", ":", "｜", "|", "-"],
+    "nearDuplicateThreshold": 0.8,
+    "timelineGroupBy": "year",
+    "sortBy": "slug"
+  },
+  "tags": {
+    "maxPerEntry": 8,
+    "minLength": 2,
+    "maxLength": 32,
+    "stopWords": ["的", "了", "与", "和", "及", "在", "是", "官网", "下载", "入口", "app", "APP", "最新", "版本", "平台", "官方", "网址"],
+    "sourceAsTag": true,
+    "columnAsTag": true,
+    "stripDigits": false
+  }
+}
