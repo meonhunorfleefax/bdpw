@@ -1,0 +1,26 @@
+{
+  "validPaths": [
+    "content/2026/first/2026--first--见解：大发彩神vI--廉政观察.md",
+    "content/2026/douyin/2026--douyin--动态速览幸运彩可靠吗--肯尼财经.md",
+    "content/2026/other/2026--other--本周速览：彩五彩票app苹果下载--必应公告.md",
+    "content/2026/baike/2026--baike--天鏡：a232彩票下载--银行财经.md"
+  ],
+  "invalidPaths": [
+    { "filePath": "content/2026/first/2026--first--标题--来源.txt", "expected": "E_FILENAME_EXTENSION" },
+    { "filePath": "content/2026/first/单段.md", "expected": "E_FILENAME_DELIMITER" },
+    { "filePath": "content/2026/first/2026--first--标题--多--来源.md", "expected": "E_FILENAME_SEGMENTS" },
+    { "filePath": "content/2026/first/2026--first--标:题--来源.md", "expected": "E_FILENAME_FORBIDDEN_CHAR" }
+  ],
+  "invalidDescriptors": [
+    {
+      "filePath": "content/1999/first/1999--first--标题--来源.md",
+      "title": "",
+      "expected": ["E_DATE_OUT_OF_RANGE", "E_TITLE_EMPTY"]
+    },
+    {
+      "filePath": "content/2026/first/2026--first--标题--来源.md",
+      "bytes": [239, 187, 191, 97],
+      "expected": ["E_ENCODING_BOM"]
+    }
+  ]
+}
