@@ -37,3 +37,12 @@ export function assertValidationError(fn, expectedCode, expectedContext = {}) {
     return true;
   });
 }
+
+/** Assert that a diagnostic contains the expected subset of structured details. */
+export function assertDetailsMatch(actual, expected) {
+  for (const [key, value] of Object.entries(expected)) {
+    assert.deepEqual(actual?.[key], value, `detail mismatch for "${key}"`);
+  }
+}
+
+/** Assert that every issue in a collection follows the shared diagnostic contract. */
