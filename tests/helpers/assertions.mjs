@@ -46,3 +46,31 @@ export function assertDetailsMatch(actual, expected) {
 }
 
 /** Assert that every issue in a collection follows the shared diagnostic contract. */
+export function assertDiagnosticCollection(issues, { min = 1, filePath } = {}) {
+  assert.ok(Array.isArray(issues), 'issues must be an array');
+  assert.ok(issues.length >= min, `expected at least ${min} issue(s), got ${issues.length}`);
+  for (const issue of issues) {
+    assert.ok(isValidationError(issue), `issue is not a ValidationError: ${issue}`);
+    assert.ok(isErrorCode(issue.code));
+    assert.ok(issue.severity === 'error' || issue.severity === 'warning' || issue.severity === 'fatal');
+    for (const field of testConfig.assertions.requiredDiagnosticFields) {
+      assert.ok(Object.hasOwn(issue.toJSON(), field), `issue missing "${field}"`);
+    }
+    if (filePath !== undefined) assert.equal(issue.filePath, filePath);
+  }
+  return issues;
+}
+
+/** Assert the common shape of a classified content entry. */
+export function assertEntryContract(entry, expected = {}) {
+  assert.ok(entry && typeof entry === 'object');
+  for (const key of ['id', 'filePath', 'filename', 'year', 'column', 'columnLabel', 'source', 'slug', 'rawSlug', 'title', 'date', 'tags', 'words', 'bytes']) {
+    assert.ok(Object.hasOwn(entry, key), `entry missing "${key}"`);
+  }
+  assert.equal(typeof entry.bytes, 'number');
+  assert.ok(Array.isArray(entry.tags));
+  for (const [key, value] of Object.entries(expected)) {
+    assert.equal(entry[key], value, `entry.${key} mismatch`);
+  }
+  return entry;
+}
