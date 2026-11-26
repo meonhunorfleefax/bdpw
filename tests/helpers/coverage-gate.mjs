@@ -18,3 +18,31 @@ function toPosix(value) {
  * Parse an lcov.info trace into per-source-file line/branch/function metrics.
  * Only counters without trailing `,` segments are required by lcov 1.x/2.x.
  */
+export function parseLcov(text) {
+  const files = new Map();
+  let current = null;
+  for (const rawLine of String(text).split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const [key, ...rest] = line.split(':');
+    const value = rest.join(':');
+    if (key === 'SF') {
+      current = { file: toPosix(value), lines: 0, linesHit: 0, branches: 0, branchesHit: 0, functions: 0, functionsHit: 0 };
+      files.set(current.file, current);
+    } else if (current) {
+      if (key === 'LF') current.lines = Number(value);
+      else if (key === 'LH') current.linesHit = Number(value);
+      else if (key === 'BRF') current.branches = Number(value);
+      else if (key === 'BRH') current.branchesHit = Number(value);
+      else if (key === 'FNF') current.functions = Number(value);
+      else if (key === 'FNH') current.functionsHit = Number(value);
+      else if (key === 'end_of_record') current = null;
+    }
+  }
+  return files;
+}
+
+function percentage(hit, total) {
+  return total > 0 ? Number(((hit / total) * 100).toFixed(2)) : 100;
+}
+
