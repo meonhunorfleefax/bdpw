@@ -74,3 +74,18 @@ export function assertEntryContract(entry, expected = {}) {
   }
   return entry;
 }
+
+/** Assert the top-level shape of a generated manifest. */
+export function assertManifestContract(manifest) {
+  assert.ok(manifest && typeof manifest === 'object');
+  assert.equal(manifest.version, 1);
+  assert.equal(typeof manifest.contentRoot, 'string');
+  assert.ok(Array.isArray(manifest.entries));
+  assert.ok(Array.isArray(manifest.categories));
+  assert.ok(Array.isArray(manifest.diagnostics));
+  assert.ok(manifest.summary && typeof manifest.summary.total === 'number');
+  assert.ok(manifest.tagIndex && typeof manifest.tagIndex === 'object');
+  assert.ok(manifest.timeline && Array.isArray(manifest.timeline.groups));
+  assert.equal(manifest.summary.total, manifest.entries.length);
+  return manifest;
+}
