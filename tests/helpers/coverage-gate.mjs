@@ -94,3 +94,28 @@ export function evaluateCoverage(lcovText, config = loadTestConfig()) {
 }
 
 /** Read an lcov trace file from disk (relative paths resolve from repository root). */
+export function readCoverageFile(lcovPath, root = REPO_ROOT) {
+  const target = path.isAbsolute(lcovPath) ? lcovPath : path.resolve(root, lcovPath);
+  if (!fs.existsSync(target)) {
+    throw new Error(`Coverage trace not found at ${target}; run "npm run test:coverage" first.`);
+  }
+  return fs.readFileSync(target, 'utf8');
+}
+
+export function formatCoverageReport(report) {
+  const rows = [
+    'Coverage thresholds (config/test-config.json):',
+    `  global: lines ${report.global.lines}% / branches ${report.global.branches}% / functions ${report.global.functions}%`,
+  ];
+  for (const mod of report.modules) {
+    rows.push(`  ${mod.path}: lines ${mod.lines}% (min ${mod.minimum.lines}%)`
+      + ` / branches ${mod.branches}% (min ${mod.minimum.branches}%)`
+      + ` / functions ${mod.functions}% (min ${mod.minimum.functions}%)`);
+  }
+  if (report.failures.length > 0) {
+    rows.push('  FAILED:', ...report.failures.map((failure) => `    - ${failure}`));
+  } else {
+    rows.push('  PASS: all minimum coverage thresholds met.');
+  }
+  return rows.join('\n');
+}
