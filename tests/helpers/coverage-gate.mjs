@@ -65,3 +65,32 @@ function aggregate(records) {
 }
 
 /** Evaluate coverage against config/test-config.json minimums. */
+export function evaluateCoverage(lcovText, config = loadTestConfig()) {
+  const files = lcovText instanceof Map ? lcovText : parseLcov(lcovText);
+  const all = [...files.values()];
+  const global = aggregate(all);
+  const minimum = config.coverage.minimum;
+  const failures = [];
+
+  for (const metric of ['lines', 'branches', 'functions']) {
+    if (global[metric] < minimum.global[metric]) {
+      failures.push(`global ${metric}: ${global[metric]}% < ${minimum.global[metric]}%`);
+    }
+  }
+
+  const modules = minimum.modules.map((spec) => {
+    const prefix = toPosix(spec.path);
+    const records = all.filter((record) => toPosix(record.file).includes(prefix));
+    const metrics = aggregate(records);
+    for (const metric of ['lines', 'branches', 'functions']) {
+      if (metrics[metric] < spec[metric]) {
+        failures.push(`${prefix} ${metric}: ${metrics[metric]}% < ${spec[metric]}%`);
+      }
+    }
+    return { path: prefix, ...metrics, minimum: spec };
+  });
+
+  return { ok: failures.length === 0, global, modules, failures };
+}
+
+/** Read an lcov trace file from disk (relative paths resolve from repository root). */
