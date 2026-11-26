@@ -46,3 +46,22 @@ function percentage(hit, total) {
   return total > 0 ? Number(((hit / total) * 100).toFixed(2)) : 100;
 }
 
+function aggregate(records) {
+  const totals = records.reduce((acc, record) => {
+    acc.lines += record.lines;
+    acc.linesHit += record.linesHit;
+    acc.branches += record.branches;
+    acc.branchesHit += record.branchesHit;
+    acc.functions += record.functions;
+    acc.functionsHit += record.functionsHit;
+    return acc;
+  }, { lines: 0, linesHit: 0, branches: 0, branchesHit: 0, functions: 0, functionsHit: 0 });
+  return {
+    files: records.length,
+    lines: percentage(totals.linesHit, totals.lines),
+    branches: percentage(totals.branchesHit, totals.branches),
+    functions: percentage(totals.functionsHit, totals.functions),
+  };
+}
+
+/** Evaluate coverage against config/test-config.json minimums. */
