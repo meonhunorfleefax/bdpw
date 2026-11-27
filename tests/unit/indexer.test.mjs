@@ -100,3 +100,41 @@ test('sortEntries is deterministic by slug or filePath', () => {
   ]);
   assert.equal(sortEntries(entries, 'filePath')[0].filePath, 'content/2026/first/a.md');
 });
+
+test('buildManifest builds complete index structures from canonical inputs', () => {
+  const body = readFixtureText('valid-utf8.md');
+  const manifest = buildManifest([
+    { filePath: canonicalA, body, refs: ['content/2026/first/2026--first--标题--来源.md'] },
+    { filePath: canonicalB, body: '更新时间：2026年01月02日' },
+  ], { taxonomy });
+  assertManifestContract(manifest);
+  assert.equal(manifest.summary.total, 2);
+  assert.deepEqual(manifest.summary.years, ['2026']);
+  assert.equal(manifest.summary.columns.length, 1);
+  assert.equal(manifest.summary.columns[0].count, 2);
+  assert.equal(manifest.categories.length, 1);
+  assert.equal(manifest.categories[0].slugs.length, 2);
+  assert.equal(manifest.entries[0].words > 0, true);
+  assert.deepEqual(manifest.entries[0].refs, ['content/2026/first/2026--first--标题--来源.md']);
+  assert.equal(manifest.timeline.groups[0].count, 2);
+  assert.ok(Object.keys(manifest.tagIndex).length > 0);
+  assert.equal(manifest.diagnostics.length, 1);
+  assert.equal(manifest.diagnostics[0].code, 'E_INDEX_MISSING_REF');
+  assert.equal(validateManifest(manifest), manifest);
+});
+
+test('buildManifest reports unparseable paths, duplicates and near duplicates', () => {
+  const duplicate = 'content/2026/first/2026--first--同题--来源B.md';
+  const manifest = buildManifest([
+    'content/2026/first/2026--first--同题--来源A.md',
+    duplicate,
+    'content/2026/first/2026--first--同题--多--来源.md',
+    'README.md',
+  ], { taxonomy, nearDuplicateThreshold: 0.5 });
+  const codes = manifest.diagnostics.map((d) => d.code);
+  assert.ok(codes.includes('E_INDEX_FILENAME_UNPARSEABLE'));
+  assert.ok(codes.includes('E_INDEX_DUPLICATE_REF'));
+  assert.ok(codes.includes('E_INDEX_NEAR_DUPLICATE'));
+  assert.ok(manifest.summary.errors > 0);
+  assert.ok(manifest.summary.warnings > 0);
+});
