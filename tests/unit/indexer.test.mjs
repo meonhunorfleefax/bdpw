@@ -31,3 +31,30 @@ test('normalizeForComparison, bigrams and similarity implement Dice coefficient'
   assert.equal(similarity('', 'abc'), 0);
   assert.ok(similarity('ABC-123', 'abc123') > 0.7);
 });
+
+test('findDuplicateRefs detects exact duplicates in id, slug, title and filePath scopes', () => {
+  const entries = [
+    { id: '2026/first/a', slug: 'a', title: '标题A', filePath: canonicalA, year: '2026', column: 'first' },
+    { id: '2026/first/a', slug: 'a', title: '标题A', filePath: canonicalB, year: '2026', column: 'first' },
+    { id: '2027/first/a', slug: 'a', title: '标题A', filePath: 'content/2027/first/2027--first--a--来源.md', year: '2027', column: 'first' },
+  ];
+  const issues = findDuplicateRefs(entries, { scope: 'all' });
+  assertDiagnosticCollection(issues, { min: 3 });
+  assert.ok(issues.every((i) => i.code === 'E_INDEX_DUPLICATE_REF'));
+  assert.ok(issues.some((i) => i.field === 'id' && i.details.otherFile === canonicalA));
+  assert.equal(findDuplicateRefs(entries.slice(0, 1), { scope: 'all' }).length, 0);
+});
+
+test('findNearDuplicates groups by year/column and respects threshold', () => {
+  const entries = [
+    { slug: '幸运彩官网入口', year: '2026', column: 'first', filePath: canonicalA },
+    { slug: '幸运彩官网入口最新', year: '2026', column: 'first', filePath: canonicalB },
+    { slug: '幸运彩官网入口', year: '2027', column: 'first', filePath: 'content/2027/first/2027--first--幸运彩官网入口--来源.md' },
+  ];
+  const hits = findNearDuplicates(entries, { threshold: 0.8 });
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].code, 'E_INDEX_NEAR_DUPLICATE');
+  assert.equal(hits[0].filePath, canonicalB);
+  assert.ok(hits[0].details.score >= 0.8);
+  assert.equal(findNearDuplicates(entries, { threshold: 0.99 }).length, 0);
+});
