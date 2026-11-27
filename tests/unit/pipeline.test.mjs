@@ -77,3 +77,22 @@ test('build-index run writes manifest + catalog, supports --json and --check fre
     ws.cleanup();
   }
 });
+
+test('migrate-content classify derives year, column, slug and canonical destination', () => {
+  const info = classify('2026抖音：动态速览幸运彩可靠吗--肯尼财经.md', config);
+  assert.equal(info.year, '2026');
+  assert.equal(info.column, 'douyin');
+  assert.equal(info.slug, '动态速览幸运彩可靠吗');
+  assert.equal(info.source, '肯尼财经');
+  assert.equal(info.relativePath, 'content/2026/douyin/2026--douyin--动态速览幸运彩可靠吗--肯尼财经.md');
+
+  const undated = classify('百科：标题--来源.md', config);
+  assert.equal(undated.year, 'undated');
+  assert.equal(undated.column, 'baike');
+
+  const unsafe = classify('标题--a/b.md', config);
+  assert.equal(unsafe.source, 'unknown');
+
+  assert.throws(() => classify('notes.txt', config), /Unsupported file/);
+  assert.throws(() => classify('无分隔符.md', config), /Missing/);
+});
