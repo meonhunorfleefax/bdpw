@@ -47,3 +47,52 @@ test('describeError honors severity overrides and interpolates details', () => {
   assert.match(described.message, /1999/);
   assert.match(described.message, /2000-2099/);
 });
+
+test('ValidationError rejects unknown codes and preserves context, cause and diagnostics', () => {
+  assert.throws(() => new ValidationError('E_UNKNOWN_CODE'), RangeError);
+  const cause = new Error('root cause');
+  const err = new ValidationError('E_SLUG_DUPLICATE', {
+    filePath: 'content/2026/first/2026--first--重复--来源A.md',
+    field: 'duplicateSlug',
+    rule: 'duplicateSlug',
+    value: '2026/first/重复',
+    details: {
+      value: '2026/first/重复',
+      scope: 'year-column-slug',
+      otherFile: 'content/2026/first/2026--first--重复--来源B.md',
+    },
+    cause,
+  });
+  assert.equal(isValidationError(err), true);
+  assert.equal(isValidationError(new Error('plain')), false);
+  assert.equal(err.cause, cause);
+  assert.equal(err.severity, 'error');
+  assert.match(err.formatDiagnostic(), /^content\/2026\/first\/.*:: duplicateSlug: \[E_SLUG_DUPLICATE\]/);
+  assert.match(err.formatDiagnostic(), /来源B\.md/);
+  const json = err.toJSON();
+  assert.equal(json.name, 'ValidationError');
+  assert.equal(json.code, 'E_SLUG_DUPLICATE');
+  assert.equal(json.details.otherFile, 'content/2026/first/2026--first--重复--来源B.md');
+  assert.equal(json.cause, undefined);
+});
+
+test('ValidationError supports message overrides, custom hints and severity', () => {
+  const err = new ValidationError('E_SOURCE_EMPTY', {
+    message: 'missing source for {file}',
+    details: { file: 'a.md', fallback: 'unknown' },
+    hint: 'custom hint',
+    severity: 'fatal',
+  });
+  assert.equal(err.message, 'missing source for a.md');
+  assert.equal(err.hint, 'custom hint');
+  assert.equal(err.severity, 'fatal');
+  assert.equal(err.formatDiagnostic(), '[E_SOURCE_EMPTY] missing source for a.md');
+});
+
+test('assertValidationError helper enforces code, severity and diagnostic JSON contract', () => {
+  assertValidationError(
+    () => new ValidationError('E_PATH_TRAVERSAL', { details: { segment: '..' } }),
+    'E_PATH_TRAVERSAL',
+    { details: { segment: '..' } },
+  );
+});
