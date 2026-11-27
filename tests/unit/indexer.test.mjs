@@ -138,3 +138,31 @@ test('buildManifest reports unparseable paths, duplicates and near duplicates', 
   assert.ok(manifest.summary.errors > 0);
   assert.ok(manifest.summary.warnings > 0);
 });
+
+test('validateManifest rejects malformed manifests with E_INDEX_MANIFEST_INVALID', () => {
+  assert.throws(() => validateManifest(null), { code: 'E_INDEX_MANIFEST_INVALID' });
+  assert.throws(() => validateManifest({}), { code: 'E_INDEX_MANIFEST_INVALID' });
+  assert.throws(() => validateManifest({ entries: [{ filePath: 'a.md' }] }), { code: 'E_INDEX_MANIFEST_INVALID' });
+  assert.throws(() => validateManifest({
+    entries: [
+      { filePath: 'a.md', slug: 'a' },
+      { filePath: 'a.md', slug: 'b' },
+    ],
+  }), { code: 'E_INDEX_MANIFEST_INVALID' });
+});
+
+test('renderCatalog renders all sections and honors truncation options', () => {
+  const manifest = buildManifest([
+    { filePath: canonicalA, body: '正文' },
+    { filePath: canonicalB, body: '正文' },
+  ], { taxonomy });
+  const catalog = renderCatalog(manifest, { maxTagRows: 1, maxDiagnostics: 1 });
+  assert.match(catalog, /^# 内容索引目录/);
+  assert.match(catalog, /## 分类索引/);
+  assert.match(catalog, /## 年份与时间线/);
+  assert.match(catalog, /## 标签索引/);
+  assert.match(catalog, /## 可检索清单/);
+  assert.match(catalog, /## 重复与缺失引用诊断/);
+  assert.match(catalog, /标签已截断显示前 1 项/);
+  assert.throws(() => renderCatalog({ entries: [] }), { code: 'E_INDEX_MANIFEST_INVALID' });
+});
