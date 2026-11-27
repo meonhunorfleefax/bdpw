@@ -58,3 +58,45 @@ test('findNearDuplicates groups by year/column and respects threshold', () => {
   assert.ok(hits[0].details.score >= 0.8);
   assert.equal(findNearDuplicates(entries, { threshold: 0.99 }).length, 0);
 });
+
+test('resolveRelativeRef and findMissingRefs handle markdown links', () => {
+  assert.equal(resolveRelativeRef('content/2026/first/a.md', './b.md'), 'content/2026/first/b.md');
+  assert.equal(resolveRelativeRef('content/2026/first/a.md', '../other/c.md'), 'content/2026/other/c.md');
+  assert.equal(resolveRelativeRef('content/2026/first/a.md', '/content/2026/first/d.md'), 'content/2026/first/d.md');
+  assert.equal(resolveRelativeRef('content/2026/first/a.md', 'content\\2026\\first\\e.md'), 'content/2026/first/e.md');
+
+  const docs = [{
+    filePath: canonicalA,
+    body: '[ok](2026--first--标题--来源.md) [missing](./不存在.md) [skip](https://example.com/a.md) [anchor](./另一篇.md#章节)',
+  }];
+  const issues = findMissingRefs(docs, ['content/2026/first/2026--first--标题--来源.md']);
+  assert.equal(issues.length, 2);
+  assert.ok(issues.every((i) => i.code === 'E_INDEX_MISSING_REF'));
+  assert.deepEqual(issues.map((i) => i.details.resolved), [
+    'content/2026/first/不存在.md',
+    'content/2026/first/另一篇.md',
+  ]);
+});
+
+test('findDelimiterLeakage reports filenames split into more than four segments', () => {
+  assert.equal(findDelimiterLeakage(canonicalA, taxonomy), null);
+  assert.equal(findDelimiterLeakage('README.md', taxonomy), null);
+  const leak = findDelimiterLeakage('content/2026/first/2026--first--标题--多--来源.md', taxonomy);
+  assert.ok(leak);
+  assert.equal(leak.code, 'E_INDEX_TITLE_ANOMALY');
+  assert.match(leak.details.reason, /5 segments/);
+});
+
+test('sortEntries is deterministic by slug or filePath', () => {
+  const entries = [
+    { slug: '乙', filePath: 'content/2026/first/b.md' },
+    { slug: '甲', filePath: 'content/2026/first/c.md' },
+    { slug: '甲', filePath: 'content/2026/first/a.md' },
+  ];
+  assert.deepEqual(sortEntries(entries).map((e) => e.filePath), [
+    'content/2026/first/a.md',
+    'content/2026/first/c.md',
+    'content/2026/first/b.md',
+  ]);
+  assert.equal(sortEntries(entries, 'filePath')[0].filePath, 'content/2026/first/a.md');
+});
