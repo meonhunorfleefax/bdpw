@@ -96,3 +96,93 @@ test('migrate-content classify derives year, column, slug and canonical destinat
   assert.throws(() => classify('notes.txt', config), /Unsupported file/);
   assert.throws(() => classify('无分隔符.md', config), /Missing/);
 });
+
+test('migrate-content loadConfig validates required fields and column definitions', () => {
+  assert.equal(config.contentRoot, 'content');
+  assert.throws(() => loadConfig(fixturePath('missing.json')));
+  const ws = makeTemporaryWorkspace();
+  try {
+    ws.write('bad.json', '{broken');
+    assert.throws(() => loadConfig(ws.dir + '/bad.json'), /Invalid taxonomy config/);
+    ws.write('no-columns.json', JSON.stringify({ ...config, columns: [] }));
+    assert.throws(() => loadConfig(ws.dir + '/no-columns.json'), /non-empty array/);
+    ws.write('no-default.json', JSON.stringify({ ...config, columns: config.columns.filter((c) => !c.default) }));
+    assert.throws(() => loadConfig(ws.dir + '/no-default.json'), /default column/);
+    ws.write('dup-id.json', JSON.stringify({ ...config, columns: [...config.columns, { ...config.columns[0] }] }));
+    assert.throws(() => loadConfig(ws.dir + '/dup-id.json'), /duplicate column id/);
+    ws.write('bad-id.json', JSON.stringify({ ...config, columns: [{ id: 'BAD ID', label: 'x', prefixes: [], default: true }] }));
+    assert.throws(() => loadConfig(ws.dir + '/bad-id.json'), /bad column id/);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('migrate-content plan + execute support dry-run, root docs and collision handling', () => {
+  const ws = makeTemporaryWorkspace({
+    'README.md': '# root',
+    'CHANGELOG.md': '# changelog',
+    '2026第一：快讯--财经观察.md': '正文',
+    '2026第一：快讯--财经观察.md.bak': 'ignored',
+  });
+  try {
+    const planned = plan(ws.dir, config);
+    assert.equal(planned.moves.length, 1);
+    assert.equal(planned.skipped.length, 2);
+    assert.equal(planned.errors.length, 0);
+    assert.equal(planned.moves[0].column, 'first');
+
+    const dry = execute(planned, ws.dir, { dryRun: true });
+    assert.equal(dry.copied, 1);
+    assert.equal(ws.exists(planned.moves[0].to), false);
+
+    const applied = execute(planned, ws.dir);
+    assert.equal(applied.copied, 1);
+    assert.equal(ws.exists(planned.moves[0].to), true);
+    assert.equal(ws.exists('2026第一：快讯--财经观察.md'), false);
+
+    const rerun = plan(ws.dir, config);
+    assert.equal(rerun.moves.length, 0);
+
+    const collision = plan(ws.dir, { ...config, rootDocs: [] });
+    assert.ok(collision.errors.length >= 1);
+    assert.throws(() => execute(collision, ws.dir), /Migration aborted/);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('migrate-content execute refuses to overwrite an existing destination', () => {
+  const ws = makeTemporaryWorkspace({
+    '2026第一：快讯--财经观察.md': 'source body',
+    'content/2026/first/2026--first--快讯--财经观察.md': 'existing body',
+  });
+  try {
+    const planned = plan(ws.dir, config);
+    assert.equal(planned.moves.length, 1);
+    assert.throws(() => execute(planned, ws.dir), /Refusing to overwrite/);
+    assert.equal(ws.read(planned.moves[0].to), 'existing body');
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test('end-to-end pipeline: migrate flat docs then build a valid manifest', () => {
+  const ws = makeTemporaryWorkspace({
+    '2026抖音：动态速览幸运彩可靠吗--肯尼财经.md': '更新时间：2026年01月02日',
+    '2026百科：见解--廉政观察.md': '正文',
+    'README.md': '# 项目说明',
+  });
+  try {
+    const planned = plan(ws.dir, config);
+    assert.equal(planned.moves.length, 2);
+    execute(planned, ws.dir);
+    const result = run(['--root', ws.dir]);
+    assertManifestContract(result.manifest);
+    assert.equal(result.manifest.summary.total, 2);
+    assert.equal(result.manifest.summary.errors, 0);
+    assert.deepEqual(result.manifest.summary.years, ['2026']);
+    assert.equal(rules.columns.length, config.columns.length);
+  } finally {
+    ws.cleanup();
+  }
+});
