@@ -125,3 +125,38 @@ test('classifyEntry returns a complete entry contract and issues for anomalous p
   assert.equal(bad.entry, null);
   assert.equal(bad.issues[0].code, 'E_INDEX_FILENAME_UNPARSEABLE');
 });
+
+test('extractDate parses valid YYYY-MM-DD variants and falls back to year bucket', () => {
+  assert.equal(extractDate('发布于 2026年9月6日 15时', '2026'), '2026-09-06');
+  assert.equal(extractDate('2025-01-31', '2026'), '2025-01-31');
+  assert.equal(extractDate('2026/12/03', '2026'), '2026-12-03');
+  assert.equal(extractDate('无效 2026年13月40日', '2026'), '2026');
+  assert.equal(extractDate('', 'undated'), 'undated');
+});
+
+test('escapeRegExp escapes regex metacharacters', () => {
+  assert.equal(new RegExp(escapeRegExp('a+b(c).md')).test('a+b(c).md'), true);
+  assert.equal(new RegExp(escapeRegExp('a+b(c).md')).test('axb(c).md'), false);
+});
+
+test('deriveTags applies stop words, length bounds, source/column tags and maxPerEntry', () => {
+  const entry = {
+    title: '见解：大发彩神vI 平台 官网 下载',
+    slug: '见解：大发彩神vI',
+    source: '廉政观察',
+    columnLabel: '第一栏目',
+  };
+  const tags = deriveTags(entry, taxonomy);
+  assert.ok(tags.includes('廉政观察'));
+  assert.ok(tags.includes('第一栏目'));
+  assert.ok(!tags.includes('官网'));
+  assert.ok(!tags.includes('下载'));
+  assert.ok(!tags.includes('平台'));
+  assert.ok(tags.length <= taxonomy.tags.maxPerEntry);
+  assert.equal(new Set(tags).size, tags.length);
+
+  const limited = deriveTags(entry, { ...taxonomy, tags: { ...taxonomy.tags, sourceAsTag: false, columnAsTag: false } });
+  assert.equal(limited.includes('廉政观察'), false);
+  assert.equal(limited.includes('第一栏目'), false);
+  assert.deepEqual(deriveTags({}, taxonomy), []);
+});
