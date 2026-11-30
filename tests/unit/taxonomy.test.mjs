@@ -82,3 +82,46 @@ test('deriveTitle reports empty, anomalous and leading-prefix titles', () => {
   const delimiterLeak = deriveTitle('标题：含分隔符', '标题：含分隔符', taxonomy);
   assert.ok(delimiterLeak.issues.some((i) => i.details.reason === 'unexpected delimiter inside slug'));
 });
+
+test('parseCanonicalPath recognizes canonical layout and rejects malformed paths', () => {
+  for (const path of samples.validPaths) {
+    const parsed = parseCanonicalPath(path, taxonomy);
+    assert.ok(parsed, `expected canonical path: ${path}`);
+    assert.equal(parsed.relativePath, path);
+    assert.equal(parsed.year, '2026');
+    assert.ok(['douyin', 'baike', 'first', 'other'].includes(parsed.column));
+    assert.ok(parsed.filename.endsWith('.md'));
+    assert.equal(parsed.directory, `2026/${parsed.column}`);
+  }
+  assert.equal(parseCanonicalPath('content/2026/first/2026--first--标题--来源.txt', taxonomy), null);
+  assert.equal(parseCanonicalPath('docs/2026/first/2026--first--标题--来源.md', taxonomy), null);
+  assert.equal(parseCanonicalPath('content/2026/first/2026--first--标题--多--来源.md', taxonomy), null);
+  assert.equal(parseCanonicalPath('content/2026/unknown/2026--unknown--标题--来源.md', taxonomy), null);
+  assert.equal(parseCanonicalPath('content/1999/first/1999--first--标题--来源.md', taxonomy), null);
+  assert.equal(parseCanonicalPath('content/undated/other/undated--other--标题--来源.md', taxonomy).year, 'undated');
+  assert.equal(parseCanonicalPath('content\\2026\\first\\2026--first--标题--来源.md', taxonomy).column, 'first');
+  assert.equal(parseCanonicalPath(null, taxonomy), null);
+});
+
+test('classifyEntry returns a complete entry contract and issues for anomalous paths', () => {
+  const filePath = 'content/2026/first/2026--first--：见解：大发彩神vI--廉政观察.md';
+  const { entry, issues } = classifyEntry(filePath, taxonomy, { body: '更新时间：2026年09月06日15时28分20秒' });
+  assert.equal(entry.bytes, Buffer.byteLength('更新时间：2026年09月06日15时28分20秒', 'utf8'));
+  assertEntryContract(entry, {
+    filePath,
+    year: '2026',
+    column: 'first',
+    columnLabel: '第一栏目',
+    source: '廉政观察',
+    slug: '见解：大发彩神vI',
+    title: '见解：大发彩神vI',
+    date: '2026-09-06',
+    id: '2026/first/见解：大发彩神vI',
+  });
+  assertDiagnosticCollection(issues);
+  assert.equal(issues[0].code, 'E_INDEX_TITLE_ANOMALY');
+
+  const bad = classifyEntry('README.md', taxonomy);
+  assert.equal(bad.entry, null);
+  assert.equal(bad.issues[0].code, 'E_INDEX_FILENAME_UNPARSEABLE');
+});
