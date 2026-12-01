@@ -160,3 +160,34 @@ test('deriveTags applies stop words, length bounds, source/column tags and maxPe
   assert.equal(limited.includes('第一栏目'), false);
   assert.deepEqual(deriveTags({}, taxonomy), []);
 });
+
+test('buildTagIndex deduplicates paths and orders by tag then frequency', () => {
+  const entries = [
+    { filePath: 'content/2026/first/b.md', title: '彩神 观察', source: '廉政观察', columnLabel: '第一栏目', tags: ['彩神', '廉政观察'] },
+    { filePath: 'content/2026/first/a.md', title: '彩神 观察', source: '廉政观察', columnLabel: '第一栏目' },
+  ];
+  const index = buildTagIndex(entries, taxonomy);
+  assert.ok(index instanceof Map);
+  assert.deepEqual(index.get('彩神'), ['content/2026/first/a.md', 'content/2026/first/b.md']);
+  assert.equal(index.get('廉政观察').length, 2);
+});
+
+test('buildTimeline groups by year/date and sorts chronologically with lexical tie-break', () => {
+  const entries = [
+    { year: '2026', date: '2026-09-06', filePath: 'content/2026/first/b.md' },
+    { year: '2026', date: '2026-01-02', filePath: 'content/2026/first/c.md' },
+    { year: '2025', date: '2025', filePath: 'content/2025/other/a.md' },
+  ];
+  assert.equal(compareEntriesChronologically(entries[0], entries[1]), 1);
+  assert.equal(compareEntriesChronologically(entries[2], entries[0]), -1);
+  assert.equal(compareEntriesChronologically(entries[0], { ...entries[0] }), 0);
+  const timeline = buildTimeline(entries);
+  assert.equal(timeline.total, 3);
+  assert.deepEqual(timeline.groups.map((g) => g.key), ['2025', '2026']);
+  assert.deepEqual(timeline.groups[1].entries.map((e) => e.filePath), [
+    'content/2026/first/c.md',
+    'content/2026/first/b.md',
+  ]);
+  const byDate = buildTimeline(entries, { groupBy: 'date' });
+  assert.equal(byDate.groups.length, 3);
+});
