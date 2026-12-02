@@ -113,3 +113,49 @@ test('filename rules: extension, delimiter, segment count, length, chars, reserv
   assertValidationError(() => rule('CON--first--标题--来源.md', rules, ctx('filename')), 'E_FILENAME_RESERVED');
   assert.equal(validateFilename('undated--other--标题--来源.md', rules, ctx('filename')), 'undated--other--标题--来源.md');
 });
+
+test('title rules: empty, forbidden, control/lone surrogate, length', () => {
+  const rule = getRule('title');
+  assert.equal(rule('正常标题', rules, ctx('title')), '正常标题');
+  assertValidationError(() => rule('   ', rules, ctx('title')), 'E_TITLE_EMPTY');
+  assertValidationError(() => rule('x'.repeat(rules.title.maxLength + 1), rules, ctx('title')), 'E_TITLE_TOO_LONG');
+  assertValidationError(() => rule('坏\ufffd标题', rules, ctx('title')), 'E_TITLE_FORBIDDEN_CHAR');
+  assertValidationError(() => rule('坏\u0007标题', rules, ctx('title')), 'E_TITLE_CONTROL_CHAR');
+  assertValidationError(() => rule('\uD800', rules, ctx('title')), 'E_TITLE_CONTROL_CHAR');
+  assert.equal(rule('😀 emoji 标题', rules, ctx('title')), '😀 emoji 标题');
+  assert.equal(validateTitle('A', rules, ctx('title')), 'A');
+});
+
+test('date rules: valid range, fallback, format and bounds', () => {
+  const rule = getRule('date');
+  assert.equal(rule('2026', rules, ctx('date')), '2026');
+  assert.equal(rule('undated', rules, ctx('date')), 'undated');
+  assertValidationError(() => rule('26', rules, ctx('date')), 'E_DATE_INVALID_FORMAT');
+  assertValidationError(() => rule('', rules, ctx('date')), 'E_DATE_INVALID_FORMAT');
+  assertValidationError(() => rule('1999', rules, ctx('date')), 'E_DATE_OUT_OF_RANGE');
+  assertValidationError(() => rule('2100', rules, ctx('date')), 'E_DATE_OUT_OF_RANGE');
+  assert.equal(validateDate(2099, rules, ctx('date')), '2099');
+  assert.equal(validateDate(2000, rules, ctx('date')), '2000');
+});
+
+test('source rules: forbidden tokens, length, allowed chars, empty fallback', () => {
+  const rule = getRule('source');
+  assert.equal(rule('财经观察', rules, ctx('source')), '财经观察');
+  assert.equal(rule('source_name-1.0', rules, ctx('source')), 'source_name-1.0');
+  assertValidationError(() => rule('a/b', rules, ctx('source')), 'E_SOURCE_FORBIDDEN', { details: { token: '/' } });
+  assertValidationError(() => rule('a..b', rules, ctx('source')), 'E_SOURCE_FORBIDDEN', { details: { token: '..' } });
+  assertValidationError(() => rule('s'.repeat(rules.source.maxLength + 1), rules, ctx('source')), 'E_SOURCE_TOO_LONG');
+  assertValidationError(() => rule('来源!', rules, ctx('source')), 'E_SOURCE_INVALID_CHAR');
+  assertValidationError(() => rule('', rules, ctx('source')), 'E_SOURCE_EMPTY', { severity: 'warning' });
+  assertValidationError(() => rule('', rules, ctx('source'), { allowFallback: false }), 'E_SOURCE_EMPTY');
+  assert.equal(validateSource('a', rules, ctx('source')), 'a');
+});
+
+test('slug rules: empty, forbidden chars, length', () => {
+  const rule = getRule('slug');
+  assert.equal(rule('见解：大发彩神vI', rules, ctx('slug')), '见解：大发彩神vI');
+  assertValidationError(() => rule('---', rules, ctx('slug')), 'E_SLUG_EMPTY');
+  assertValidationError(() => rule('a/b', rules, ctx('slug')), 'E_SLUG_INVALID_CHAR');
+  assertValidationError(() => rule('a\u0000b', rules, ctx('slug')), 'E_SLUG_INVALID_CHAR');
+  assertValidationError(() => rule('x'.repeat(rules.slug.maxLength + 1), rules, ctx('slug')), 'E_SLUG_TOO_LONG');
+});
