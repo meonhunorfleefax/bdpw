@@ -159,3 +159,55 @@ test('slug rules: empty, forbidden chars, length', () => {
   assertValidationError(() => rule('a\u0000b', rules, ctx('slug')), 'E_SLUG_INVALID_CHAR');
   assertValidationError(() => rule('x'.repeat(rules.slug.maxLength + 1), rules, ctx('slug')), 'E_SLUG_TOO_LONG');
 });
+
+test('path rules: absolute, traversal, backslash, depth, root containment, control chars', () => {
+  const rule = getRule('path');
+  const good = 'content/2026/first/2026--first--标题--来源.md';
+  assert.equal(rule(good, rules, ctx('path')), good);
+  assertValidationError(() => rule('', rules, ctx('path')), 'E_PATH_OUTSIDE_ROOT');
+  assertValidationError(() => rule('/etc/passwd', rules, ctx('path')), 'E_PATH_ABSOLUTE');
+  assertValidationError(() => rule('C:\\content\\a.md', rules, ctx('path')), 'E_PATH_ABSOLUTE');
+  assertValidationError(() => rule('content\\2026\\a.md', rules, ctx('path')), 'E_PATH_INVALID_SEPARATOR');
+  assertValidationError(() => rule('content/2026/../../secret.md', rules, ctx('path')), 'E_PATH_TRAVERSAL', { details: { segment: '..' } });
+  assertValidationError(() => rule('content/2026/first/extra/a/b.md', rules, ctx('path')), 'E_PATH_TOO_DEEP');
+  assertValidationError(() => rule('other/2026/first/a.md', rules, ctx('path')), 'E_PATH_OUTSIDE_ROOT');
+  assertValidationError(() => rule('content/2026/first/a\u0000.md', rules, ctx('path')), 'E_PATH_CONTROL_CHAR');
+});
+
+test('encoding rules: BOM, invalid UTF-8, replacement char, control chars', () => {
+  const rule = getRule('encoding');
+  assert.equal(rule(Buffer.from('中文标题\n正文', 'utf8'), rules, ctx('encoding')), '中文标题\n正文');
+  assertValidationError(() => rule(Buffer.from([0xEF, 0xBB, 0xBF, 0x61]), rules, ctx('encoding')), 'E_ENCODING_BOM');
+  assertValidationError(() => rule(Buffer.from([0xFF, 0xFE, 0x80]), rules, ctx('encoding')), 'E_ENCODING_INVALID_UTF8');
+  assertValidationError(() => rule(Buffer.from('坏\ufffd字', 'utf8'), rules, ctx('encoding')), 'E_ENCODING_REPLACEMENT_CHAR');
+  assertValidationError(() => rule(Buffer.from('正文\u0001尾', 'utf8'), rules, ctx('encoding')), 'E_ENCODING_CONTROL_CHAR');
+  assert.equal(rule(Buffer.from('行1\r\n行2\t制表', 'utf8'), rules, ctx('encoding')), '行1\r\n行2\t制表');
+  assert.equal(validateEncoding('plain string', rules, ctx('encoding')), 'plain string');
+});
+
+test('validateDuplicateSlug enforces year/column/slug scope and onDuplicate policy', () => {
+  const index = new Map();
+  const first = ctx('duplicateSlug', { filePath: 'content/2026/first/2026--first--同题--来源A.md' });
+  validateDuplicateSlug('2026/first/同题', index, rules, first);
+  assert.equal(index.get('2026/first/同题').filePath, first.filePath);
+  assertValidationError(
+    () => validateDuplicateSlug('2026/first/同题', index, rules, ctx('duplicateSlug', { filePath: 'content/2026/first/2026--first--同题--来源B.md' })),
+    'E_SLUG_DUPLICATE',
+    { details: { otherFile: first.filePath } },
+  );
+  validateDuplicateSlug('2027/first/同题', index, rules, ctx('duplicateSlug'));
+  validateDuplicateSlug('2026/first/同题', index, { ...rules, slug: { ...rules.slug, onDuplicate: 'ignore' } }, ctx('duplicateSlug'));
+});
+
+test('validateContent collects multiple issues with path and field context', () => {
+  const filePath = 'content/1999/first/1999--first--' + 'x'.repeat(130) + '--a/b.md';
+  const result = validateContent({ filePath, title: '', bytes: Buffer.from([0xFF]) }, { rules });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.length >= 5);
+  assertDiagnosticCollection(result.issues, { min: 5, filePath });
+  const codes = new Set(result.issues.map((i) => i.code));
+  assert.ok(codes.has('E_DATE_OUT_OF_RANGE'));
+  assert.ok(codes.has('E_TITLE_EMPTY'));
+  assert.ok(codes.has('E_ENCODING_INVALID_UTF8'));
+  assert.equal(result.warnings.length, 0);
+});
