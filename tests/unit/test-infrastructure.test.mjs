@@ -49,3 +49,24 @@ const SAMPLE_LCOV = [
   'FNH:2',
   'end_of_record',
 ].join('\n');
+
+test('test-config.json defines runner, fixtures, assertion contract and coverage gates', () => {
+  const config = loadTestConfig();
+  assert.equal(config.runner, 'node:test');
+  assert.equal(config.testDirectory, 'tests');
+  assert.ok(config.coverage.minimum.global.lines > 0);
+  assert.equal(config.coverage.minimum.modules.length, 4);
+  assert.ok(config.assertions.requireValidationErrorCodes);
+  assert.ok(config.assertions.requiredDiagnosticFields.includes('code'));
+});
+
+test('parseLcov parses per-file counters and computes percentages', () => {
+  const files = parseLcov(SAMPLE_LCOV);
+  assert.equal(files.size, 5);
+  assert.equal(files.get('src/core/errors/codes.mjs').linesHit, 9);
+  const report = evaluateCoverage(SAMPLE_LCOV);
+  assert.equal(report.ok, true);
+  assert.equal(report.global.lines, 78.52);
+  assert.equal(report.modules.length, 4);
+  assert.equal(formatCoverageReport(report).includes('PASS'), true);
+});
