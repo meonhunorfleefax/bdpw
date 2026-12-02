@@ -211,3 +211,63 @@ test('validateContent collects multiple issues with path and field context', () 
   assert.ok(codes.has('E_ENCODING_INVALID_UTF8'));
   assert.equal(result.warnings.length, 0);
 });
+
+test('validateContent handles warnings, treatWarningsAsErrors and collectAll:false', () => {
+  const filePath = 'content/2026/first/2026--first--标题--来源.md';
+  const ok = validateContent({ filePath, title: '标题', bytes: Buffer.from('正文') }, { rules });
+  assert.equal(ok.valid, true);
+  assert.equal(ok.issues.length, 0);
+
+  const warningInput = {
+    filePath: 'content/2026/first/2026--first--标题--a:b.md',
+    title: '标题',
+  };
+  const warnOnly = validateContent(warningInput, { rules });
+  assert.equal(warnOnly.valid, true);
+  assert.equal(warnOnly.warnings.length, 1);
+  assert.equal(warnOnly.warnings[0].code, 'E_SOURCE_INVALID_CHAR');
+  const strict = validateContent(warningInput, { rules, treatWarningsAsErrors: true });
+  assert.equal(strict.valid, false);
+
+  assertValidationError(
+    () => validateContent({ filePath: '/etc/passwd' }, { rules, collectAll: false }),
+    'E_PATH_ABSOLUTE',
+  );
+});
+
+test('validateBatch detects duplicate slug within year/column scope', () => {
+  const fileA = 'content/2026/first/2026--first--同题--来源A.md';
+  const fileB = 'content/2026/first/2026--first--同题--来源B.md';
+  const fileC = 'content/2027/first/2027--first--同题--来源A.md';
+  const batch = validateBatch([
+    { filePath: fileA },
+    { filePath: fileB },
+    { filePath: fileC },
+  ], { rules });
+  assert.equal(batch.total, 3);
+  assert.equal(batch.valid, false);
+  assert.equal(batch.errors.length, 1);
+  assert.equal(batch.errors[0].code, 'E_SLUG_DUPLICATE');
+  assert.equal(batch.errors[0].field, 'duplicateSlug');
+  assert.equal(batch.errors[0].filePath, fileB);
+  assert.equal(batch.errors[0].details.otherFile, fileA);
+  assert.equal(batch.results.length, 3);
+
+  const clean = validateBatch([{ filePath: fileA }, { filePath: fileC }], { rules });
+  assert.equal(clean.valid, true);
+  assert.equal(clean.errors.length, 0);
+});
+
+test('invalid config sections are rejected with E_CONFIG_INVALID', () => {
+  const ws = makeTemporaryWorkspace();
+  try {
+    const badRules = JSON.parse(JSON.stringify(rules));
+    delete badRules.path;
+    ws.write('rules.json', JSON.stringify(badRules));
+    assertValidationError(() => loadRules({ rulesPath: ws.dir + '/rules.json' }), 'E_CONFIG_INVALID');
+    ws.write('broken.json', '{ not json');
+    assertValidationError(() => loadRules({ rulesPath: ws.dir + '/broken.json' }), 'E_CONFIG_INVALID');
+  } finally {
+    ws.cleanup();
+  }
+});
