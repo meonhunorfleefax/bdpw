@@ -70,3 +70,31 @@ test('parseLcov parses per-file counters and computes percentages', () => {
   assert.equal(report.modules.length, 4);
   assert.equal(formatCoverageReport(report).includes('PASS'), true);
 });
+
+test('evaluateCoverage fails when a module drops below its threshold', () => {
+  const low = SAMPLE_LCOV.replace('SF:src/core/errors/codes.mjs', 'SF:src/core/errors/codes.mjs\nDA:1,0');
+  const weakTrace = [
+    'SF:src/core/errors/codes.mjs',
+    'LF:100', 'LH:50', 'BRF:40', 'BRH:20', 'FNF:10', 'FNH:5',
+    'end_of_record',
+  ].join('\n');
+  assert.ok(weakTrace.includes('LH:50'));
+  const report = evaluateCoverage(weakTrace);
+  assert.equal(report.ok, false);
+  assert.ok(report.failures.some((f) => f.startsWith('src/core/errors/ lines')));
+  assert.ok(formatCoverageReport(report).includes('FAILED'));
+  assert.ok(low.includes('DA:1,0'));
+});
+
+test('check-coverage CLI reports missing trace and enforces thresholds', () => {
+  const ws = makeTemporaryWorkspace();
+  try {
+    assert.equal(checkCoverage([ws.dir + '/nonexistent.info']), 2);
+    ws.write('coverage.info', SAMPLE_LCOV);
+    assert.equal(checkCoverage([ws.dir + '/coverage.info']), 0);
+    ws.write('low.info', 'SF:src/core/errors/codes.mjs\nLF:10\nLH:1\nBRF:10\nBRH:1\nFNF:2\nFNH:1\nend_of_record\n');
+    assert.equal(checkCoverage([ws.dir + '/low.info']), 1);
+  } finally {
+    ws.cleanup();
+  }
+});
