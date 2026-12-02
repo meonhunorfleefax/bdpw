@@ -98,3 +98,21 @@ test('check-coverage CLI reports missing trace and enforces thresholds', () => {
     ws.cleanup();
   }
 });
+
+test('assertion helpers enforce diagnostic and entry contracts', () => {
+  assertValidationError(
+    () => new ValidationError('E_SLUG_EMPTY', { filePath: 'a.md', field: 'slug' }),
+    'E_SLUG_EMPTY',
+    { filePath: 'a.md', field: 'slug' },
+  );
+  assert.throws(() => assertValidationError(() => {}, 'E_SLUG_EMPTY'));
+  const err = new ValidationError('E_DATE_INVALID_FORMAT');
+  assertDiagnosticCollection([err], { min: 1 });
+  assertEntryContract({
+    id: '2026/first/a', filePath: 'content/2026/first/a.md', filename: 'a.md',
+    year: '2026', column: 'first', columnLabel: '第一栏目', source: 's',
+    slug: 'a', rawSlug: 'a', title: 'a', date: '2026', tags: [], words: 0, bytes: 0,
+  }, { year: '2026' });
+  assert.match(readFixtureText('valid-utf8.md'), /示例标题/);
+  assert.equal(makeTaxonomy().contentRoot, 'content');
+});
