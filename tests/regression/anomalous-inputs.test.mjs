@@ -58,3 +58,44 @@ test('overlong filename, slug, title and source are rejected at their respective
   }
   assertDiagnosticCollection(result.errors);
 });
+
+test('special filesystem characters in filenames are rejected with stable codes', () => {
+  for (const ch of rules.filename.forbiddenChars.filter((c) => c !== '.')) {
+    const name = `2026--first--标题${ch}片段--来源.md`;
+    assert.throws(() => validateFilename(name, rules, ctx('filename')),
+      (err) => err.code === 'E_FILENAME_FORBIDDEN_CHAR' && err.details.char === ch,
+      `expected forbidden char rejection for ${JSON.stringify(ch)}`);
+  }
+  assert.throws(() => validateFilename('CON--first--标题--来源.md', rules, ctx('filename')),
+    (err) => err.code === 'E_FILENAME_RESERVED');
+  assert.throws(() => validateFilename('2026--first--标题--来源.txt', rules, ctx('filename')),
+    (err) => err.code === 'E_FILENAME_EXTENSION');
+  assert.throws(() => validateFilename('2026--标题--来源.md', rules, ctx('filename')),
+    (err) => err.code === 'E_FILENAME_DELIMITER');
+});
+
+test('Chinese punctuation and CJK ideographs are accepted in titles and slugs', () => {
+  const title = '见解：大发彩神vI｜廉政观察（上）— 2026年《季度》回顾、评注！';
+  const slug = '见解：大发彩神vI｜廉政观察（上）—季度回顾、评注';
+  assert.equal(validateTitle(title, rules, ctx('title')), title);
+  assert.equal(validateSlug(slug, rules, ctx('slug')), slug);
+  assert.equal(validateDate('2026', rules, ctx('date')), '2026');
+  assert.equal(validateDate('undated', rules, ctx('date')), 'undated');
+  const filePath = canonical(slug, '廉政观察');
+  assert.equal(validateContent({ filePath, title }, { rules }).valid, true);
+});
+
+test('encoding mismatches: BOM, invalid UTF-8, U+FFFD and control bytes', () => {
+  assert.throws(() => validateEncoding(Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from('正文')]), rules, ctx('encoding')),
+    (err) => err.code === 'E_ENCODING_BOM');
+  assert.throws(() => validateEncoding(Buffer.from([0xFF, 0xFE, 0x41, 0x00]), rules, ctx('encoding')),
+    (err) => err.code === 'E_ENCODING_INVALID_UTF8');
+  assert.throws(() => validateEncoding(Buffer.concat([Buffer.from('正文'), Buffer.from([0xEF, 0xBF, 0xBD])]), rules, ctx('encoding')),
+    (err) => err.code === 'E_ENCODING_REPLACEMENT_CHAR');
+  assert.throws(() => validateEncoding(Buffer.from('正文\u0007', 'utf8'), rules, ctx('encoding')),
+    (err) => err.code === 'E_ENCODING_CONTROL_CHAR');
+
+  // Tabs, LF and CRLF remain legal whitespace in UTF-8 documents.
+  const multiLine = Buffer.from('# 标题\n\t正文\r\n第二行\n', 'utf8');
+  assert.equal(validateEncoding(multiLine, rules, ctx('encoding')), '# 标题\n\t正文\r\n第二行\n');
+});
