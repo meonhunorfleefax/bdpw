@@ -99,3 +99,36 @@ test('encoding mismatches: BOM, invalid UTF-8, U+FFFD and control bytes', () => 
   const multiLine = Buffer.from('# 标题\n\t正文\r\n第二行\n', 'utf8');
   assert.equal(validateEncoding(multiLine, rules, ctx('encoding')), '# 标题\n\t正文\r\n第二行\n');
 });
+
+test('path traversal, absolute paths, backslashes and control characters are rejected', () => {
+  assert.throws(() => validatePath('content/2026/first/../../secret.md', rules, ctx('path')),
+    (err) => err.code === 'E_PATH_TRAVERSAL');
+  assert.throws(() => validatePath('C:/content/2026/first/a.md', rules, ctx('path')),
+    (err) => err.code === 'E_PATH_ABSOLUTE');
+  assert.throws(() => validatePath('/content/2026/first/a.md', rules, ctx('path')),
+    (err) => err.code === 'E_PATH_ABSOLUTE');
+  assert.throws(() => validatePath('content\\2026\\first\\a.md', rules, ctx('path')),
+    (err) => err.code === 'E_PATH_INVALID_SEPARATOR');
+  assert.throws(() => validatePath('content/2026/first/a\u0000.md', rules, ctx('path')),
+    (err) => err.code === 'E_PATH_CONTROL_CHAR');
+  assert.throws(() => validatePath('docs/2026/first/a.md', rules, ctx('path')),
+    (err) => err.code === 'E_PATH_OUTSIDE_ROOT');
+  assert.throws(() => validatePath('content/2026/first/sub/a.md', rules, ctx('path')),
+    (err) => err.code === 'E_PATH_TOO_DEEP');
+});
+
+test('duplicate titles and slugs are detected per year-column scope in validateBatch', () => {
+  const inputs = [
+    { filePath: canonical('重复标题', '来源甲'), title: '重复标题' },
+    { filePath: canonical('重复标题', '来源乙'), title: '重复标题' },
+    { filePath: canonical('重复标题', '来源甲', '2025'), title: '重复标题' },
+  ];
+  const batch = validateBatch(inputs, { rules });
+  assert.equal(batch.valid, false);
+  assert.equal(batch.total, 3);
+  const dupes = batch.errors.filter((e) => e.code === 'E_SLUG_DUPLICATE');
+  assert.equal(dupes.length, 1);
+  assert.equal(dupes[0].filePath, inputs[1].filePath);
+  assert.equal(dupes[0].details.scope, '2026/first/重复标题');
+  assertDiagnosticCollection(batch.errors);
+});
