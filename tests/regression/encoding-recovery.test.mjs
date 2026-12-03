@@ -104,3 +104,23 @@ test('interrupted index generation: partial manifest is repairable by a clean re
     ws.cleanup();
   }
 });
+
+test('validateManifest rejects corrupt or truncated manifests consistently', () => {
+  assert.throws(() => validateManifest(null), (err) => err.code === 'E_INDEX_MANIFEST_INVALID');
+  assert.throws(() => validateManifest({}), (err) => err.code === 'E_INDEX_MANIFEST_INVALID');
+  assert.throws(() => validateManifest({ entries: [{ filePath: 'a.md' }] }),
+    (err) => err.code === 'E_INDEX_MANIFEST_INVALID');
+  assert.throws(() => validateManifest({ entries: [
+    { filePath: 'a.md', slug: 'a' },
+    { filePath: 'a.md', slug: 'a' },
+  ] }), (err) => err.code === 'E_INDEX_MANIFEST_INVALID');
+});
+
+test('valid UTF-8 fixture round-trips through taxonomy derivation', () => {
+  const body = readFixtureText('valid-utf8.md');
+  const { entry, issues } = classifyEntry(fixturePath('valid-utf8.md').replace(/\\/g, '/'), taxonomy, { body });
+  assert.equal(entry, null);
+  assert.equal(issues[0].code, 'E_INDEX_FILENAME_UNPARSEABLE');
+  assert.equal(deriveSlug('  ：中文标点，测试！', taxonomy).slug, '中文标点，测试！');
+  assert.equal(deriveTitle('：中文标点，测试！', '中文标点，测试！', taxonomy).title, '中文标点，测试！');
+});
