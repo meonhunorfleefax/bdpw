@@ -132,3 +132,29 @@ test('duplicate titles and slugs are detected per year-column scope in validateB
   assert.equal(dupes[0].details.scope, '2026/first/重复标题');
   assertDiagnosticCollection(batch.errors);
 });
+
+test('collectAll=false stops on the first diagnostic while collectAll=true accumulates', () => {
+  const input = { filePath: canonical('重复标题', '来源乙'), title: '标'.repeat(200), bytes: Buffer.from([0xFF]) };
+  const index = new Map([['2026/first/重复标题', { filePath: canonical('重复标题', '来源甲') }]]);
+  const strict = validateContent(input, { rules, duplicateIndex: index, reporting: { collectAll: false } });
+  assert.equal(strict.errors.length, 1);
+  assert.equal(strict.errors[0].code, 'E_TITLE_TOO_LONG');
+  const all = validateContent(input, { rules, duplicateIndex: index });
+  assert.ok(all.errors.length >= 3);
+  assert.ok(all.errors.some((e) => e.code === 'E_ENCODING_INVALID_UTF8'));
+  assert.ok(all.errors.some((e) => e.code === 'E_SLUG_DUPLICATE'));
+});
+
+test('read-only or missing target directory is reported cleanly by CLI helpers', () => {
+  const ws = makeTemporaryWorkspace();
+  try {
+    // A file in place of the target directory makes directory creation fail.
+    ws.write('data', 'not a directory');
+    assert.throws(() => ws.write('data/manifest.json', '{}'), /ENOTDIR|EEXIST/);
+    // Missing intermediate directories are created deterministically instead.
+    ws.write('nested/deep/dir/file.md', 'content');
+    assert.equal(ws.read('nested/deep/dir/file.md'), 'content');
+  } finally {
+    ws.cleanup();
+  }
+});
