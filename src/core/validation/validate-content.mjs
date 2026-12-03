@@ -56,7 +56,8 @@ export function validateContent(input, options = {}) {
   };
 
   run('path', (ctx) => getRule('path')(filePath, rules, ctx));
-  const filename = filenameWithinContent(filePath, rules);
+  const relativeName = filenameWithinContent(filePath, rules);
+  const filename = relativeName.split('/').pop() || '';
   run('filename', (ctx) => getRule('filename')(filename, rules, ctx));
 
   const parsed = parseCanonical(filePath, rules);
