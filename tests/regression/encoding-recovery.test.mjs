@@ -74,3 +74,33 @@ test('delimiter leakage and Chinese punctuation anomalies are surfaced in the in
   assert.equal(entry.title, '带前缀：标题');
   assertDiagnosticCollection(issues);
 });
+
+test('interrupted index generation: partial manifest is repairable by a clean rebuild', () => {
+  const ws = makeTemporaryWorkspace({
+    'content/2026/first/2026--first--甲--来源.md': '正文甲',
+    'content/2026/first/2026--first--乙--来源.md': '正文乙',
+  });
+  try {
+    const manifestPath = path.join(ws.dir, 'data/manifest.json');
+    const catalogPath = path.join(ws.dir, 'docs/catalog.md');
+    // Simulate a crash after writing the manifest but before the catalog.
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    const partial = buildManifest([{ filePath: 'content/2026/first/2026--first--甲--来源.md', body: '正文甲' }], { taxonomy });
+    fs.writeFileSync(manifestPath, JSON.stringify(partial, null, 2), 'utf8');
+
+    assert.equal(validateManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8'))).summary.total, 1);
+    assert.equal(ws.exists('docs/catalog.md'), false);
+
+    // Re-running the build over the full tree recovers both artifacts.
+    const recovered = buildManifest([
+      { filePath: 'content/2026/first/2026--first--甲--来源.md', body: '正文甲' },
+      { filePath: 'content/2026/first/2026--first--乙--来源.md', body: '正文乙' },
+    ], { taxonomy });
+    fs.writeFileSync(manifestPath, `${JSON.stringify(recovered, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(catalogPath, renderCatalog(recovered), 'utf8');
+    assert.equal(validateManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8'))).summary.total, 2);
+    assert.match(fs.readFileSync(catalogPath, 'utf8'), /共 2 条内容/);
+  } finally {
+    ws.cleanup();
+  }
+});
