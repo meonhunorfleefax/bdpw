@@ -41,3 +41,36 @@ test('mixed-encoding corpus: each anomaly is isolated to its own file', () => {
     ws.cleanup();
   }
 });
+
+test('duplicate titles across sources and near-duplicate slugs are reported as distinct diagnostics', () => {
+  const inputs = [
+    canonical('重复标题', '甲'),
+    canonical('重复标题', '乙'),
+    canonical('重复标题甲乙', '丙'),
+    canonical('重复标题甲乙', '丁'),
+  ].map((filePath) => ({ filePath, body: '正文' }));
+  const manifest = buildManifest(inputs, { taxonomy, nearDuplicateThreshold: 0.8 });
+  assertManifestContract(manifest);
+  assert.equal(manifest.summary.total, 4);
+  const codes = manifest.diagnostics.map((d) => d.code);
+  assert.ok(codes.includes('E_INDEX_DUPLICATE_REF'), `expected duplicate ref in ${codes.join(', ')}`);
+  assert.ok(codes.includes('E_INDEX_NEAR_DUPLICATE'), `expected near duplicate in ${codes.join(', ')}`);
+  assert.equal(manifest.summary.errors, manifest.diagnostics.filter((d) => d.severity === 'error').length);
+  assert.equal(manifest.summary.warnings, manifest.diagnostics.filter((d) => d.severity === 'warning').length);
+});
+
+test('delimiter leakage and Chinese punctuation anomalies are surfaced in the index', () => {
+  const leaked = 'content/2026/first/2026--first--标题--带--分隔符--来源.md';
+  const leakage = findDelimiterLeakage(leaked, taxonomy);
+  assert.ok(leakage);
+  assert.equal(leakage.code, 'E_INDEX_TITLE_ANOMALY');
+  assert.equal(leakage.filePath, leaked);
+  assert.equal(findDelimiterLeakage(canonical('正常标题'), taxonomy), null);
+
+  const anomalous = 'content/2026/first/2026--first--：带前缀：标题--来源.md';
+  const { entry, issues } = classifyEntry(anomalous, taxonomy, { body: '正文' });
+  assert.ok(entry);
+  assert.ok(issues.some((i) => i.code === 'E_INDEX_TITLE_ANOMALY'));
+  assert.equal(entry.title, '带前缀：标题');
+  assertDiagnosticCollection(issues);
+});
