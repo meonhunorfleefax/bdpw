@@ -46,3 +46,25 @@ content/<year>/<column>/{year}--{column}--{slug}--{source}.md
 | `2026第一应用：百瑞彩票--百度文化.md` | `content/2026/first/2026--first--应用：百瑞彩票--百度文化.md` |
 | `三分钟看懂：2023彩票下载--格局财经.md` | `content/undated/other/undated--other--三分钟看懂：2023彩票下载--格局财经.md` |
 
+## 3. 预演迁移
+
+```bash
+npm run migrate:check
+# 或等价命令
+node scripts/migrate-content/index.mjs --dry-run
+```
+
+输出包含：
+
+- `[migrate-content] DRY RUN: X to move, Y already canonical, Z root docs skipped, N errors`
+- `[migrate-content] buckets: {"2026/first":12,...}`：按 `year/column` 统计的目标分布。
+
+`errors` 中常见原因：
+
+| 原因 | 含义 | 处理 |
+| --- | --- | --- |
+| `Unsupported file (expected .md)` | 非 Markdown 文件 | 移出根目录或转成 `.md` |
+| `Missing "--" delimiter in ...` | 缺少分隔符 | 补齐 `--{source}` |
+| `destination collision with ...` | 两个源文件映射到同一目标 | 修改其中一个文件的标题或来源段 |
+| `Refusing to overwrite existing file` | 目标已存在规范文件 | 核对内容后手动决定保留哪份，不要强制覆盖 |
+
