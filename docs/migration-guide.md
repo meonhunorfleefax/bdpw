@@ -78,3 +78,27 @@ node scripts/migrate-content/index.mjs
 
 脚本采用「先复制、再删除源文件」的方式，并在写入前检查目标是否存在；若任一计划存在错误，`execute()` 会直接抛出 `Migration aborted`，不会产生部分迁移。
 
+## 5. 迁移后验证
+
+```bash
+npm run build:index     # 生成 data/manifest.json 与 docs/catalog.md
+npm run index:check     # 确认清单与内容树一致（退出码 0）
+npm run test:coverage   # 运行全量测试 + 覆盖率门禁
+```
+
+需重点确认：
+
+- `manifest.summary.errors === 0`；若有 `E_SLUG_DUPLICATE`，在同年份同栏目内为标题增加区分信息。
+- `manifest.summary.warnings` 中的 `E_INDEX_*` 诊断是否已处理（近似重复、缺失引用、标题异常等）。
+- `docs/catalog.md` 及标签索引、时间线符合预期。
+
+## 6. 从旧版校验契约升级
+
+1. **错误码分支**：调用方应基于 `ValidationError.code` 做判断，不再解析 `message` 文本。错误码清单见 `src/core/errors/codes.mjs`。
+2. **字段路径**：`filePath` 使用 POSIX 相对路径，`field` 指出具体失败字段（如 `filename`、`title`、`path`、`encoding`）。
+3. **严格告警**：默认 `treatWarningsAsErrors: false`；如需在 CI 中把 `E_SOURCE_EMPTY`、`E_INDEX_*` 等告警视为失败，可在 `config/validation-rules.json` 中打开。
+4. **收集策略**：`collectAll: true` 默认收集所有问题；设为 `false` 时遇到首个问题即抛出。
+
+## 7. 回滚
+
+若迁移结果不符合预期，按 [docs/release-checklist.md](docs/release-checklist.md#回滚步骤) 执行：先保存当前状态，再使用迁移前标签恢复根目录文件与 `content/` 目录，最后重新生成索引。
