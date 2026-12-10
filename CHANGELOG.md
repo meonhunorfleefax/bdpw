@@ -29,3 +29,15 @@
 - **构建失败返回非零退出码**：`build-index` 在 `summary.errors > 0` 或 `--check` 检测到清单过期时返回 `1`；`migrate-content` 在计划存在错误时中止并返回 `1`。
 - **测试入口变更**：`npm test` 使用 `node --test tests`；覆盖率门禁通过 `npm run test:coverage` 执行，阈值在 `config/test-config.json` 中按模块强制，不再接受无覆盖率门槛的静默通过。
 
+### 修复
+
+- 修正内容校验中基于完整文件名判断保留名的误判，改为仅检查首段（里程碑 6）。
+- 修正年份校验在配置回退值（`undated`）下的误报，并统一内容文件名提取方式（里程碑 6）。
+- 修正严格告警模式下 `treatWarningsAsErrors` 的有效性判定与结果分组（里程碑 6）。
+- 修正索引清单对异常/部分生成文件的可恢复性，支持清理后完整重建（里程碑 7）。
+
+### 迁移提示
+
+从旧版升级时请按 [docs/migration-guide.md](docs/migration-guide.md) 执行：先备份并打回滚标签，再依次运行 `npm run migrate:check` → `node scripts/migrate-content/index.mjs` → `npm run build:index` → `npm run test:coverage`。若迁移过程中出现目标冲突或编码错误，先修复源文件再重试，切勿覆盖既有规范文件。
+
+[1.0.0]: CHANGELOG.md
