@@ -17,3 +17,15 @@
 - **里程碑 7 — 异常输入与编码恢复回归**：新增 `tests/regression/anomalous-inputs.test.mjs` 与 `tests/regression/encoding-recovery.test.mjs`，覆盖非法路径、空内容、缺失字段、BOM、非法 UTF-8 字节、U+FFFD 与混合编码降级处理。
 - **里程碑 8 — 文档收尾与发布规范**：完善 `README.md`、新增 `CHANGELOG.md` 与 `docs/migration-guide.md`、`docs/troubleshooting.md`、`docs/contributing.md`、`docs/release-checklist.md`。
 
+### 破坏性变更
+
+- **文件名结构强制为 4 段**：必须严格匹配 `{year}--{column}--{slug}--{source}.md`（`minSegments = maxSegments = 4`）。旧版扁平文件名需先通过 `scripts/migrate-content/index.mjs` 迁移，否则触发 `E_FILENAME_SEGMENTS` / `E_FILENAME_DELIMITER`。
+- **文件名长度与字符集收紧**：文件名上限 240 字符，禁止 `\u0000 / \ : * ? " < > |` 与 Windows 保留设备名（`CON`、`PRN`、`AUX`、`NUL`、`COM1`–`COM9`、`LPT1`–`LPT9`）；保留名按首段判定，避免误伤合法长文件名。
+- **路径统一为 POSIX 相对路径**：禁止绝对路径、`..`/`.` 穿越段、反斜杠与控制字符，路径深度上限为 4（`content/<year>/<column>/<file>.md`），触发 `E_PATH_*` 系列错误。
+- **编码严格要求无 BOM UTF-8**：禁止 UTF-8 BOM、U+FFFD 替换字符与裸控制字符（制表符、LF、CRLF 除外），触发 `E_ENCODING_*` 系列错误；旧版非 UTF-8 或带 BOM 文件必须重新保存。
+- **年份与来源回退语义固定**：四位年份仅接受 `2000`–`2099`，其他情况归入 `undated`；空来源归入 `unknown`，来源不得包含 `/`、`\`、`..` 或 `\u0000`。
+- **Slug 唯一性按 `year-column-slug` 作用域强制校验**：同一年份与栏目下重复 slug 触发 `E_SLUG_DUPLICATE` 并导致索引构建失败（退出码 `1`）。
+- **诊断契约固化**：异常统一抛出 `ValidationError`，必须携带稳定 `code` 及 `severity`、`message`、`hint`、`filePath`、`field`、`rule`、`details` 且可 JSON 序列化；调用方不能再依赖自由文本消息做分支判断。
+- **构建失败返回非零退出码**：`build-index` 在 `summary.errors > 0` 或 `--check` 检测到清单过期时返回 `1`；`migrate-content` 在计划存在错误时中止并返回 `1`。
+- **测试入口变更**：`npm test` 使用 `node --test tests`；覆盖率门禁通过 `npm run test:coverage` 执行，阈值在 `config/test-config.json` 中按模块强制，不再接受无覆盖率门槛的静默通过。
+
