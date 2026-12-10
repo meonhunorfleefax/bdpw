@@ -68,3 +68,13 @@ node scripts/migrate-content/index.mjs --dry-run
 | `destination collision with ...` | 两个源文件映射到同一目标 | 修改其中一个文件的标题或来源段 |
 | `Refusing to overwrite existing file` | 目标已存在规范文件 | 核对内容后手动决定保留哪份，不要强制覆盖 |
 
+## 4. 执行迁移
+
+预演无错误后执行：
+
+```bash
+node scripts/migrate-content/index.mjs
+```
+
+脚本采用「先复制、再删除源文件」的方式，并在写入前检查目标是否存在；若任一计划存在错误，`execute()` 会直接抛出 `Migration aborted`，不会产生部分迁移。
+
