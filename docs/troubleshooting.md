@@ -52,3 +52,22 @@ python3 -c "p='output.md'; d=open(p,'rb').read(); open(p,'wb').write(d[3:] if d.
 | `E_SLUG_EMPTY` / `E_SLUG_TOO_LONG` | slug 为空或超过 120 字符 | 在栏目与来源之间填写有意义的标题 |
 | `E_SLUG_DUPLICATE` | 同一 `year-column-slug` 作用域内重复 | 修改标题、年份或栏目以区分 |
 
+## 5. 索引构建
+
+| 症状 | 原因与处理 |
+| --- | --- |
+| `[build-index] ... (out of date)` 且退出码 `1` | `--check` 发现 `data/manifest.json` 与当前内容树不一致；运行 `npm run build:index` 重新生成后提交 |
+| `E_INDEX_MANIFEST_INVALID` | 清单结构损坏或被手工编辑；删除 `data/manifest.json` 后重新执行 `npm run build:index` |
+| `E_INDEX_DUPLICATE_REF` | 两个条目解析出相同 `id` 或 `filePath`；按提示中的 `otherFile` 重命名 |
+| `E_INDEX_MISSING_REF` | 正文中存在指向不存在文件的 Markdown 链接；恢复目标文件或移除链接 |
+| `E_INDEX_NEAR_DUPLICATE` | 归一化 slug 相似度达到阈值（默认 `0.8`）；合并或区分两条内容，必要时用 `--threshold` 调整 |
+| `E_INDEX_TITLE_ANOMALY` / `E_INDEX_FILENAME_UNPARSEABLE` | 标题含分隔符泄漏或异常字符；规范化文件名（见 [migration-guide.md](migration-guide.md)） |
+
+部分生成或中断的清单可通过清理后完整重建恢复：
+
+```bash
+rm -f data/manifest.json docs/catalog.md
+npm run build:index
+npm run index:check
+```
+
