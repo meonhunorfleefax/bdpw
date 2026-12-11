@@ -38,3 +38,17 @@
 
 ```bash
 iconv -f GB18030 -t UTF-8 input.md > output.md
+# 去除 BOM（若存在）
+python3 -c "p='output.md'; d=open(p,'rb').read(); open(p,'wb').write(d[3:] if d.startswith(b'\xef\xbb\xbf') else d)"
+```
+
+## 4. 年份、来源与重复
+
+| 诊断码 | 原因 | 处理 |
+| --- | --- | --- |
+| `E_DATE_OUT_OF_RANGE` / `E_DATE_INVALID_FORMAT` | 年份不在 `2000`–`2099` 或非四位数字 | 使用四位年份，或归入 `undated` 回退桶 |
+| `E_SOURCE_FORBIDDEN` / `E_SOURCE_INVALID_CHAR` / `E_SOURCE_TOO_LONG` | 来源含路径片段、非法字符或超过 80 字符 | 仅保留来源名称（字母、数字、`_.-`、Unicode 文字） |
+| `E_SOURCE_EMPTY` | 来源为空（告警） | 追加 `--{source}`；如确需回退，可忽略或开启 `treatWarningsAsErrors` |
+| `E_SLUG_EMPTY` / `E_SLUG_TOO_LONG` | slug 为空或超过 120 字符 | 在栏目与来源之间填写有意义的标题 |
+| `E_SLUG_DUPLICATE` | 同一 `year-column-slug` 作用域内重复 | 修改标题、年份或栏目以区分 |
+
