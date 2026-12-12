@@ -176,3 +176,54 @@ for (const issue of issues) {
 | `encoding` | `expected: utf-8`、`strict`、`forbidBom`、`forbidReplacementChar`、`forbidControlChars` |
 | `reporting` | `maxValueLength: 120`、`collectAll: true` |
 
+### `config/content-taxonomy.json`
+
+| 分组 | 关键字段 |
+| --- | --- |
+| `contentRoot` / `filename` | `content`；扩展名 `.md`、分隔符 `--`、规范模板 `{year}--{column}--{slug}--{source}.md` |
+| `year` | `pattern: ^(\d{4})`、`min: 2000`、`max: 2099`、`fallback: undated` |
+| `source` | `position: last`、`fallback: unknown`、`forbidden` |
+| `columns` | `douyin`（抖音专栏）、`baike`（百科栏目）、`first`（第一栏目）、`other`（综合栏目，`default: true`） |
+| `slug` | `stripLeading`、`whitespaceReplacement: "-"`、`maxLength: 120` |
+| `index` | `manifestPath: data/manifest.json`、`catalogPath: docs/catalog.md`、`nearDuplicateThreshold: 0.8`、`timelineGroupBy: year`、`sortBy: slug` |
+| `tags` | `maxPerEntry: 8`、`minLength: 2`、`maxLength: 32`、`stopWords`、`sourceAsTag`、`columnAsTag` |
+| `rootDocs` | 迁移时跳过的根目录文档：`README.md`、`CHANGELOG.md` |
+
+修改配置后请重新运行 `npm test` 与 `npm run build:index`，以确认阈值、夹具和生成的清单保持一致。
+
+## 迁移指南
+
+从旧版扁平文件名迁移到规范内容树：
+
+1. 备份当前仓库或创建回滚标签：`git tag pre-migration`（详见 [docs/release-checklist.md](docs/release-checklist.md) 的回滚步骤）。
+2. 预演迁移并核对目标分布：
+   ```bash
+   node scripts/migrate-content/index.mjs --dry-run
+   ```
+3. 处理 `errors` 中列出的非法文件名、分隔符缺失或目标冲突；不要手动覆盖已存在文件。
+4. 执行迁移：`node scripts/migrate-content/index.mjs`。
+5. 重新生成索引并检查：`npm run build:index && npm run index:check`。
+6. 运行完整校验：`npm run test:coverage`。
+
+更多字段级迁移细节与示例见 [docs/migration-guide.md](docs/migration-guide.md)。
+
+## 故障排查
+
+常见问题（错误码含义、编码修复、路径穿越、覆盖率门禁失败、索引过期等）与对应处理步骤见 [docs/troubleshooting.md](docs/troubleshooting.md)。
+
+## 测试与质量门禁
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm test` | 直接运行 `node --test tests`，适合本地快速反馈 |
+| `npm run test:coverage` | 生成 `coverage/lcov.info` 并执行覆盖率门禁 |
+| `npm run test:ci` | `test:coverage` 的 CI 别名 |
+| `node scripts/check-coverage.mjs [lcov-path]` | 对既有 lcov 文件单独复核阈值 |
+
+`config/test-config.json` 定义全局阈值（行 60%、分支 45%、函数 60%）及核心模块更高阈值：`src/core/errors/`（90/80/90）、`src/core/validation/`（85/70/85）、`src/core/taxonomy/`（80/65/80）、`src/core/indexer/`（80/65/80）。同时要求所有诊断具备 `code`、`severity`、`message`、`hint`、`filePath`、`field`、`rule`、`details` 字段且可 JSON 序列化。
+
+## 贡献与发布
+
+- 贡献流程、代码风格与测试要求：[docs/contributing.md](docs/contributing.md)
+- 发布前检查清单与回滚步骤：[docs/release-checklist.md](docs/release-checklist.md)
+- 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
