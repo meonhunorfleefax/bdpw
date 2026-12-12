@@ -86,3 +86,55 @@ bdpw/
 
 ## 使用说明
 
+### 内容命名规范
+
+规范文件名为 `{year}--{column}--{slug}--{source}.md`，其中：
+
+| 段 | 说明 | 约束 |
+| --- | --- | --- |
+| `year` | 四位年份 | `2000`–`2099`，超出范围时使用 `undated` |
+| `column` | 栏目 ID | `douyin`、`baike`、`first`、`other`（默认栏目） |
+| `slug` | 标题标识 | 去除前导 `：` `:` `｜` `|` `-` 与空白，最长 120 字符 |
+| `source` | 来源标识 | 单个路径安全段，最长 80 字符，允许 Unicode 字母/数字及 `_.-`，空值回退 `unknown` |
+
+示例：`2026--first--精选：五福彩票免费版--优选财经.md`（归档于 `content/2026/first/`）。
+
+### 迁移脚本
+
+```bash
+node scripts/migrate-content/index.mjs [--dry-run|--check]
+```
+
+- 仅扫描仓库根目录的 `.md` 文件；`config/content-taxonomy.json` 中 `rootDocs` 列出的文档（如 `README.md`、`CHANGELOG.md`）会被跳过。
+- 按 `prefixes` 匹配栏目前缀（如 `抖音`、`百科`、`第一`），未命中则归入 `default` 栏目。
+- 已在规范路径的文件自动识别为 `already canonical` 并跳过；若目标文件已存在或计划中出现目标冲突，会报错并中止，绝不覆盖。
+- `--dry-run` 与 `--check` 等价，均只输出计划与统计，不写入磁盘。
+
+以编程方式使用：
+
+```js
+import { loadConfig, plan, execute } from './scripts/migrate-content/index.mjs';
+
+const config = loadConfig();
+const result = plan(process.cwd(), config);
+const summary = execute(result, process.cwd(), { dryRun: true });
+console.log(summary, result.errors);
+```
+
+### 索引构建
+
+```bash
+node scripts/build-index/index.mjs [options]
+```
+
+| 选项 | 说明 |
+| --- | --- |
+| `--check` | 校验现有 `data/manifest.json` 是否与内容一致；过期时退出码为 `1`，不写文件 |
+| `--json` | 仅在 stdout 输出统计，不写 manifest 与 catalog |
+| `--root <dir>` | 指定内容根目录（默认仓库根） |
+| `--out <file>` | 指定 manifest 输出路径 |
+| `--catalog <file>` | 指定目录文档输出路径 |
+| `--threshold <0..1>` | 覆盖近似重复判定阈值（默认 `0.8`） |
+
+构建结果包含 `entries`、`categories`、`tags`/`tagIndex`、`timeline`、`diagnostics` 与 `summary`。出现 `summary.errors > 0` 时非 `--check` 模式退出码为 `1`。
+
