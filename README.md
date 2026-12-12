@@ -47,3 +47,42 @@ npm run build:index
 典型工作流：
 
 ```bash
+# 归档根目录中的扁平文档
+node scripts/migrate-content/index.mjs --dry-run
+node scripts/migrate-content/index.mjs
+
+# 构建索引（--check 可用于 CI 校验提交前是否重新生成）
+node scripts/build-index/index.mjs
+node scripts/build-index/index.mjs --check
+```
+
+## 目录结构
+
+```text
+bdpw/
+├── config/
+│   ├── content-taxonomy.json     # 分类体系、命名规范、标签与时间线配置
+│   ├── test-config.json          # 测试目录、覆盖率阈值与诊断契约断言
+│   └── validation-rules.json     # 边界校验规则与严重级别配置
+├── content/                      # 规范内容树 content/<year>/<column>/<canonical>.md
+├── scripts/
+│   ├── build-index/index.mjs     # 索引生成 CLI
+│   ├── migrate-content/index.mjs # 内容迁移 CLI
+│   ├── run-tests.mjs             # 测试 + 覆盖率门禁入口
+│   └── check-coverage.mjs        # 单独校验 lcov 覆盖率
+├── src/core/
+│   ├── errors/                   # 错误码字典与 ValidationError
+│   ├── validation/               # 规则加载、规则引擎、内容/批量校验
+│   ├── taxonomy/                 # 分类、slug/标题、标签、时间线
+│   └── indexer/                  # 诊断、清单读写与目录渲染
+├── tests/
+│   ├── fixtures/                 # 测试夹具（分类、UTF-8 文档、校验样例）
+│   ├── helpers/                  # 断言辅助、夹具加载、覆盖率门禁
+│   ├── unit/                     # 单元测试
+│   └── regression/               # 异常输入与编码恢复回归测试
+├── README.md
+└── CHANGELOG.md
+```
+
+## 使用说明
+
