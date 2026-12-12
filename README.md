@@ -138,3 +138,41 @@ node scripts/build-index/index.mjs [options]
 
 构建结果包含 `entries`、`categories`、`tags`/`tagIndex`、`timeline`、`diagnostics` 与 `summary`。出现 `summary.errors > 0` 时非 `--check` 模式退出码为 `1`。
 
+### 程序化校验
+
+```js
+import { loadRules, validateContent, validateBatch } from './src/core/validation/index.mjs';
+import { ValidationError } from './src/core/errors/index.mjs';
+
+const rules = loadRules();
+const issues = validateContent({
+  filePath: 'content/2026/first/2026--first--示例--来源.md',
+  title: '示例',
+  bytes: Buffer.from('# 示例\n', 'utf8'),
+}, { rules });
+
+for (const issue of issues) {
+  if (issue instanceof ValidationError) {
+    console.error(issue.formatDiagnostic(), issue.toJSON());
+  }
+}
+```
+
+`ValidationError` 暴露稳定字段：`code`、`severity`、`filePath`、`field`、`rule`、`value`、`message`、`hint`、`details`；`formatDiagnostic()` 输出 `文件路径 :: 字段: [CODE] 消息`。完整错误码见 `src/core/errors/codes.mjs`。
+
+## 配置
+
+### `config/validation-rules.json`
+
+| 分组 | 关键字段 |
+| --- | --- |
+| `severity` | `default`（默认 `error`）、`treatWarningsAsErrors`（默认 `false`） |
+| `filename` | `maxLength: 240`、`forbiddenChars`、`reservedNames`、`minSegments/maxSegments: 4` |
+| `title` | `minLength: 1`、`maxLength: 120`、`forbiddenChars`、`controlCharPattern` |
+| `date` | `minYear: 2000`、`maxYear: 2099`、`pattern: ^\d{4}$`、`fallback: undated` |
+| `source` | `minLength: 1`、`maxLength: 80`、`allowedPattern`、`forbidden`、`fallback: unknown` |
+| `slug` | `minLength: 1`、`maxLength: 120`、`forbiddenPattern`、`allowedPattern`、`duplicateScope: year-column-slug`、`onDuplicate: error` |
+| `path` | `forbidAbsolute`、`forbidTraversal`、`forbidBackslash`、`forbidControlChars`、`requireWithinRoot`、`maxDepth: 4`、`allowedSeparators: ["/"]` |
+| `encoding` | `expected: utf-8`、`strict`、`forbidBom`、`forbidReplacementChar`、`forbidControlChars` |
+| `reporting` | `maxValueLength: 120`、`collectAll: true` |
+
