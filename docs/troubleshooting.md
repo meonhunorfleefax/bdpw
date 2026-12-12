@@ -71,3 +71,22 @@ npm run build:index
 npm run index:check
 ```
 
+## 6. 测试与覆盖率门禁
+
+| 症状 | 原因与处理 |
+| --- | --- |
+| `Cannot find module '.../tests'` | 使用了不兼容的 `node --test tests`（部分 Node 版本将目录当模块）；使用 `npm test` 或 `node --test "tests/**/*.test.mjs"` |
+| `--test-reporter must match the number of specified --test-reporter-destination` | Node 版本对多 reporter 目标参数解析不一致；确认使用 Node `>= 22`，并以 `npm run test:coverage` 执行 |
+| `global lines: X% < 60%` 或某模块低于阈值 | 查看 `coverage/lcov.info` 定位未覆盖分支并补充测试；阈值定义在 `config/test-config.json` |
+| `Coverage trace not found at coverage/lcov.info` | 先运行 `npm run test:coverage` 生成 trace，再运行 `node scripts/check-coverage.mjs` |
+| 断言提示 `diagnostic missing field "..."` | 新抛出的异常不是 `ValidationError` 或缺少必需字段；使用 `ERROR_CODES` 与 `ValidationError` 构造诊断 |
+
+## 7. 迁移脚本
+
+| 症状 | 原因与处理 |
+| --- | --- |
+| `Invalid taxonomy config ... missing "..."` | `config/content-taxonomy.json` 缺少必需键、栏目 ID 重复或没有 `default` 栏目；修复配置后重试 |
+| `Migration aborted: N error(s)` | 计划中存在非法文件名或目标冲突；按输出逐条修复，脚本保证未写入任何文件 |
+| `Refusing to overwrite existing file` | 目标规范文件已存在；核对内容后保留其一，不要强制覆盖 |
+
+若以上步骤仍无法解决，请按 [docs/contributing.md](docs/contributing.md) 提交可复现的最小样例与诊断输出。
